@@ -1,0 +1,953 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>레몬 사진 도구</title>
+<style>
+  :root {
+    --bg: #f4f4f2; --panel: #ffffff; --ink: #1d1d1b; --muted: #6d6d68; --line: #e2e2de;
+    --accent: #e0b400; --accent-ink: #1d1d1b; --good: #2e8b57; --warn: #c77700; --bad: #c0392b;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--ink);
+    font: 14px/1.5 "Pretendard", "Malgun Gothic", system-ui, sans-serif; }
+  header { position: sticky; top: 0; z-index: 5; background: var(--panel); border-bottom: 1px solid var(--line);
+    padding: 12px 20px; display: flex; flex-wrap: wrap; gap: 10px 16px; align-items: center; }
+  h1 { font-size: 17px; margin: 0 12px 0 0; }
+  button, select { font: inherit; border: 1px solid var(--line); background: #fff; border-radius: 8px;
+    padding: 7px 12px; cursor: pointer; }
+  button:hover:not(:disabled) { border-color: #bbb; }
+  button.primary { background: var(--accent); border-color: var(--accent); color: var(--accent-ink); font-weight: 600; }
+  button:disabled { opacity: .45; cursor: default; }
+  .grow { flex: 1; }
+  #status { color: var(--muted); font-size: 13px; width: 100%; display: flex; gap: 12px; align-items: center; }
+  #status progress { width: 220px; display: none; }
+  .folders { font-size: 12px; color: var(--muted); }
+  .folders b { color: var(--ink); font-weight: 600; }
+  main { padding: 16px 20px 60px; display: grid; gap: 14px; }
+  .empty { text-align: center; color: var(--muted); padding: 60px 0; }
+  .empty ol { display: inline-block; text-align: left; }
+  .card { background: var(--panel); border: 1px solid var(--line); border-radius: 12px; padding: 12px 14px; }
+  .card.off { opacity: .5; }
+  .card-head { display: flex; flex-wrap: wrap; gap: 8px 14px; align-items: center; margin-bottom: 10px; }
+  .num { font-weight: 700; font-size: 15px; min-width: 34px; }
+  .badge { font-size: 12px; padding: 2px 8px; border-radius: 99px; color: #fff; }
+  .badge.good { background: var(--good); } .badge.warn { background: var(--warn); } .badge.bad { background: var(--bad); }
+  .fname { color: var(--muted); font-size: 12px; }
+  .card-body { display: grid; grid-template-columns: 1fr 1fr auto; gap: 12px; align-items: start; }
+  .side { min-width: 0; }
+  .side .lbl { font-size: 12px; font-weight: 700; letter-spacing: .04em; color: var(--muted); margin-bottom: 4px; }
+  .side canvas { width: 100%; display: block; border-radius: 6px; background: #ddd; cursor: grab; touch-action: none; }
+  .side canvas:active { cursor: grabbing; }
+  .preview { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; width: 300px; }
+  .preview canvas { width: 100%; aspect-ratio: 1; display: block; border-radius: 6px; background: #ddd; }
+  .preview .cap { font-size: 11px; color: var(--muted); text-align: center; }
+  .size-row { grid-column: 1 / -1; display: flex; align-items: center; gap: 10px; font-size: 12px; color: var(--muted); }
+  .size-row input { flex: 1; max-width: 340px; }
+  label.chk { display: inline-flex; gap: 5px; align-items: center; cursor: pointer; }
+  .hint { font-size: 12px; color: var(--muted); }
+  .tabs { display: flex; gap: 4px; background: var(--bg); padding: 3px; border-radius: 10px; }
+  .tabs button { border: 0; background: transparent; padding: 6px 14px; }
+  .tabs button.on { background: #fff; font-weight: 700; box-shadow: 0 1px 2px rgba(0,0,0,.08); }
+  .tb { display: contents; }
+  .tb[hidden], main[hidden] { display: none; }
+  #tplView { grid-template-columns: 230px 1fr; align-items: start; }
+  .strip { position: sticky; top: 120px; background: var(--panel); border: 1px solid var(--line); border-radius: 12px; padding: 10px;
+    max-height: calc(100vh - 140px); overflow: auto; }
+  .strip h3 { font-size: 13px; margin: 4px 0 8px; }
+  .strip .grid { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
+  .strip img { width: 100%; aspect-ratio: 1; object-fit: cover; border-radius: 6px; cursor: pointer; display: block; border: 2px solid transparent; }
+  .strip img:hover { border-color: var(--accent); }
+  .docs { display: grid; gap: 14px; min-width: 0; }
+  .doc h2 { font-size: 15px; margin: 0 0 10px; }
+  .texts { display: grid; grid-template-columns: max-content 1fr; gap: 6px 10px; align-items: center; margin-bottom: 12px; max-width: 720px; }
+  .texts input, .texts textarea { font: inherit; padding: 6px 8px; border: 1px solid var(--line); border-radius: 6px; width: 100%; }
+  .texts input.changed, .texts textarea.changed { border-color: var(--accent); background: #fffbe6; }
+  .boards { display: grid; grid-template-columns: repeat(auto-fill, minmax(320px, 1fr)); gap: 12px; }
+  .board { border: 1px solid var(--line); border-radius: 10px; padding: 8px; }
+  .board .lbl { font-size: 12px; font-weight: 700; color: var(--muted); margin-bottom: 6px; }
+  .board canvas { width: 100%; display: block; border-radius: 4px; background: #eee; cursor: grab; touch-action: none; }
+  .board canvas.drop { outline: 3px dashed var(--accent); }
+  .slotrow { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; font-size: 12px; margin-top: 6px; }
+  .slotrow.sel { background: #fff6cc; border-radius: 6px; }
+  .slotrow button { padding: 3px 8px; font-size: 12px; }
+  .slotrow input[type=range] { width: 90px; }
+  .rooms { display: grid; grid-template-columns: repeat(auto-fill, minmax(400px, 1fr)); gap: 14px; }
+  .room-head { display: flex; align-items: center; gap: 10px; margin-bottom: 8px; }
+  .room-head b { font-size: 15px; }
+  .room-head button { padding: 4px 10px; font-size: 12px; }
+  .mrow { display: grid; grid-template-columns: 22px 1fr 1fr 92px; gap: 8px; align-items: center; margin-bottom: 8px; }
+  .mrow.mhead { font-size: 11px; font-weight: 700; color: var(--muted); letter-spacing: .05em; margin-bottom: 2px; }
+  .mrow .n { color: var(--muted); font-size: 12px; text-align: center; }
+  .mbox { aspect-ratio: 1; border: 2px dashed #cfcfca; border-radius: 8px; display: grid; place-items: center; cursor: pointer;
+    overflow: hidden; background: #fafaf8; position: relative; }
+  .mbox:hover { border-color: #aaa; }
+  .mbox.filled { border-style: solid; border-color: var(--line); cursor: grab; }
+  .mbox.drop { border-color: var(--accent); background: #fffbe6; }
+  .mbox canvas { width: 100%; height: 100%; display: block; touch-action: none; }
+  .mbox .ph { text-align: center; color: var(--muted); font-size: 13px; line-height: 1.4; pointer-events: none; }
+  .minfo { display: flex; flex-direction: column; gap: 6px; align-items: flex-start; font-size: 12px; }
+  .minfo button { padding: 2px 9px; font-size: 12px; }
+  @media (max-width: 760px) { #tplView { grid-template-columns: 1fr; } .strip { position: static; max-height: none; } }
+  @media (max-width: 1000px) { .card-body { grid-template-columns: 1fr 1fr; } .preview { grid-column: 1 / -1; width: 100%; max-width: 420px; } }
+  @media (max-width: 640px) { .card-body { grid-template-columns: 1fr; } header { padding: 10px 16px; } main { padding: 12px 16px; } }
+</style>
+</head>
+<body>
+<header>
+  <h1>레몬 사진 도구</h1>
+  <div class="tabs"><button id="tabMan" class="on">파트별 비포애프터</button><button id="tabTpl">표지 · 개별공사 이미지</button></div>
+  <button id="btnRoot" class="primary" title="저장할 현장 폴더를 고릅니다">현장 폴더 열기</button>
+  <span class="folders" id="folders"></span>
+  <span class="grow"></span>
+  <div class="tb" id="tbTpl" hidden>
+    <button id="btnPsd">PSD 파일 열기</button>
+    <label>형식 <select id="tplFmt"><option value="jpg">JPG</option><option value="png">PNG</option></select></label>
+    <button id="btnTplSave" class="primary" disabled>이미지 저장</button>
+    <div id="tplStatus" style="width:100%;color:var(--muted);font-size:13px">내장 템플릿(표지 · 개별공사 안내)을 불러옵니다. 다른 PSD는 ‘PSD 파일 열기’로 열 수 있어요.</div>
+  </div>
+  <div class="tb" id="tbMan">
+    <label>저장 크기
+      <select id="manSize">
+        <option value="1080" selected>1080 × 1080</option>
+        <option value="1440">1440 × 1440</option>
+        <option value="2000">2000 × 2000</option>
+        <option value="0">원본 크기</option>
+      </select>
+    </label>
+    <button id="btnManClear">전체 비우기</button>
+    <button id="btnManSave" class="primary">1:1로 잘라 저장</button>
+    <div id="manStatus" style="width:100%;color:var(--muted);font-size:13px">파트별 칸에 Before / After 사진을 끌어 놓거나 클릭해서 넣으세요. 여러 장을 한 번에 놓으면 아래 칸으로 차례대로 들어가요.</div>
+  </div>
+</header>
+<main id="manView"></main>
+<main id="tplView" hidden>
+  <aside class="strip">
+    <h3>사진</h3>
+    <div class="hint" style="margin-bottom:8px">사진 칸을 고른 뒤 사진을 클릭하거나, 사진을 칸 위로 끌어 놓으세요.</div>
+    <button id="btnAddPhotos" style="width:100%;margin-bottom:8px">사진 추가…</button>
+    <div class="grid" id="stripGrid"></div>
+  </aside>
+  <div class="docs" id="docs"><div class="empty">PSD를 불러오면 여기에 표시됩니다.</div></div>
+</main>
+<input type="file" id="psdInput" accept=".psd" multiple hidden>
+<input type="file" id="photoInput" accept="image/*" multiple hidden>
+
+<script>
+'use strict';
+/* ---------------- 설정 ---------------- */
+const MATCH_SIDE = 900;      // 구도 맞춤용 축소 크기(긴 변)
+const DISP_SIDE = 1400;      // 화면 표시용 축소 크기(긴 변)
+const ORB_FEATURES = 1500;
+const RATIO = 0.8;           // Lowe ratio test
+const MIN_INLIERS = 15;      // 이 이상이어야 같은 구도로 판단
+const IMG_EXT = /\.(jpe?g|png|webp|bmp)$/i;
+
+/* ---------------- 상태 ---------------- */
+let cvReady = false;
+let rootHandle = null;
+const $ = id => document.getElementById(id);
+const PA = p => p.A, PB = p => p.B;
+const tick = () => new Promise(r => setTimeout(r, 0));
+const natural = (a, b) => a.localeCompare(b, undefined, { numeric: true, sensitivity: 'base' });
+function esc(s) { return String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c])); }
+
+/* ---------------- OpenCV 로딩 ---------------- */
+async function initCv() {
+  if (typeof cv === 'undefined') { manStatus('opencv.js를 찾을 수 없어요. HTML 파일과 같은 폴더에 opencv.js가 있어야 합니다.'); return; }
+  if (cv instanceof Promise) cv = await cv;
+  if (!cv.Mat) await new Promise(r => { cv.onRuntimeInitialized = r; });
+  cvReady = true;
+}
+
+/* ---------------- 현장 폴더 (저장 위치) ---------------- */
+const hasFS = 'showDirectoryPicker' in window;
+$('btnRoot').onclick = async () => {
+  if (!hasFS) { alert('이 브라우저는 폴더 열기를 지원하지 않아요. Chrome 또는 Edge로 열어 주세요.'); return; }
+  try {
+    rootHandle = await window.showDirectoryPicker({ id: 'ba-root', mode: 'readwrite' });
+    $('folders').innerHTML = `현장: <b>${esc(rootHandle.name)}</b>`;
+    window.onRootChanged && window.onRootChanged();
+  } catch (e) { if (e.name !== 'AbortError') alert(e.message); }
+};
+
+/* ---------------- 이미지 준비 ---------------- */
+let orb = null, bf = null, clahe = null;
+
+async function prepImage(file) {
+  const full = await createImageBitmap(file);   // EXIF 회전 반영
+  const W = full.width, H = full.height;
+  const dk = Math.min(1, DISP_SIDE / Math.max(W, H));
+  const disp = await createImageBitmap(full, { resizeWidth: Math.round(W * dk), resizeHeight: Math.round(H * dk), resizeQuality: 'high' });
+  full.close();
+  const k = Math.min(1, MATCH_SIDE / Math.max(W, H));
+  const mw = Math.round(W * k), mh = Math.round(H * k);
+  const c = new OffscreenCanvas(mw, mh), ctx = c.getContext('2d');
+  ctx.drawImage(disp, 0, 0, mw, mh);
+  const id = ctx.getImageData(0, 0, mw, mh);
+  const rgba = cv.matFromImageData(id), gray = new cv.Mat(), eq = new cv.Mat();
+  cv.cvtColor(rgba, gray, cv.COLOR_RGBA2GRAY);
+  if (clahe) clahe.apply(gray, eq); else cv.equalizeHist(gray, eq);
+  const kps = new cv.KeyPointVector(), des = new cv.Mat(), mask = new cv.Mat();
+  orb.detectAndCompute(eq, mask, kps, des);
+  const n = kps.size(), kp = new Float32Array(n * 2);
+  for (let i = 0; i < n; i++) { const p = kps.get(i).pt; kp[i * 2] = p.x; kp[i * 2 + 1] = p.y; }
+  rgba.delete(); gray.delete(); eq.delete(); kps.delete(); mask.delete();
+  return { name: file.name, file, W, H, k, dk, disp, kp, des };
+}
+
+/* ---------------- 구도 맞춤 (배율 + 이동) ---------------- */
+// before 좌표 b 를 after 좌표 a 로: a = s*b + t
+function matchPair(B, A) {
+  if (!B.des.rows || !A.des.rows || B.des.rows < 2 || A.des.rows < 2) return null;
+  const mv = new cv.DMatchVectorVector();
+  bf.knnMatch(B.des, A.des, mv, 2);
+  const bx = [], by = [], ax = [], ay = [];
+  for (let i = 0, n = mv.size(); i < n; i++) {
+    const v = mv.get(i);
+    if (v.size() >= 2) {
+      const m0 = v.get(0), m1 = v.get(1);
+      if (m0.distance < RATIO * m1.distance) {
+        bx.push(B.kp[m0.queryIdx * 2]); by.push(B.kp[m0.queryIdx * 2 + 1]);
+        ax.push(A.kp[m0.trainIdx * 2]); ay.push(A.kp[m0.trainIdx * 2 + 1]);
+      }
+    }
+    v.delete && v.delete();
+  }
+  mv.delete();
+  const n = bx.length;
+  if (n < 6) return { score: 0 };
+  const thr = 0.012 * MATCH_SIDE, thr2 = thr * thr;
+  let best = 0, bestS = 1, bestTx = 0, bestTy = 0;
+  for (let it = 0; it < 500; it++) {
+    const i = (Math.random() * n) | 0, j = (Math.random() * n) | 0;
+    if (i === j) continue;
+    const db = Math.hypot(bx[i] - bx[j], by[i] - by[j]);
+    if (db < 25) continue;
+    const s = Math.hypot(ax[i] - ax[j], ay[i] - ay[j]) / db;
+    if (s < 0.35 || s > 2.8) continue;
+    const tx = ax[i] - s * bx[i], ty = ay[i] - s * by[i];
+    let cnt = 0;
+    for (let q = 0; q < n; q++) {
+      const ex = s * bx[q] + tx - ax[q], ey = s * by[q] + ty - ay[q];
+      if (ex * ex + ey * ey < thr2) cnt++;
+    }
+    if (cnt > best) { best = cnt; bestS = s; bestTx = tx; bestTy = ty; }
+  }
+  if (best < 3) return { score: 0 };
+  let s = bestS, tx = bestTx, ty = bestTy, inl = [];
+  for (let round = 0; round < 2; round++) {
+    inl = [];
+    for (let q = 0; q < n; q++) {
+      const ex = s * bx[q] + tx - ax[q], ey = s * by[q] + ty - ay[q];
+      if (ex * ex + ey * ey < thr2) inl.push(q);
+    }
+    if (inl.length < 3) break;
+    let mbx = 0, mby = 0, max = 0, may = 0;
+    for (const q of inl) { mbx += bx[q]; mby += by[q]; max += ax[q]; may += ay[q]; }
+    mbx /= inl.length; mby /= inl.length; max /= inl.length; may /= inl.length;
+    let num = 0, den = 0;
+    for (const q of inl) { const ux = bx[q] - mbx, uy = by[q] - mby; num += ux * (ax[q] - max) + uy * (ay[q] - may); den += ux * ux + uy * uy; }
+    if (den <= 0) break;
+    s = num / den; tx = max - s * mbx; ty = may - s * mby;
+  }
+  let minx = 1e9, maxx = -1e9, miny = 1e9, maxy = -1e9;
+  for (const q of inl) { minx = Math.min(minx, ax[q]); maxx = Math.max(maxx, ax[q]); miny = Math.min(miny, ay[q]); maxy = Math.max(maxy, ay[q]); }
+  const spread = ((maxx - minx) * (maxy - miny)) / (A.W * A.k * A.H * A.k);
+  const score = Math.round(inl.length * Math.min(1, 0.4 + spread * 3));
+  return { score, inliers: inl.length, T: { s: s * B.k / A.k, tx: tx / A.k, ty: ty / A.k } };
+}
+
+/* ---------------- 크롭 계산 ---------------- */
+function overlap(p) {  // after 좌표에서 before가 덮는 영역
+  const A = PA(p), B = PB(p), T = p.T;
+  return {
+    x0: Math.max(0, T.tx), y0: Math.max(0, T.ty),
+    x1: Math.min(A.W, T.tx + T.s * B.W), y1: Math.min(A.H, T.ty + T.s * B.H)
+  };
+}
+function centerSquare(W, H) { const s = Math.min(W, H); return { x: (W - s) / 2, y: (H - s) / 2, size: s }; }
+function defaultCrop(p) {
+  const A = PA(p), B = PB(p);
+  if (p.linked) {
+    const o = overlap(p);
+    const size = Math.max(10, Math.min(o.x1 - o.x0, o.y1 - o.y0));
+    p.ac = { x: (o.x0 + o.x1 - size) / 2, y: (o.y0 + o.y1 - size) / 2, size };
+    syncBefore(p);
+  } else {
+    p.ac = centerSquare(A.W, A.H); p.bc = centerSquare(B.W, B.H);
+  }
+}
+function syncBefore(p) {
+  const T = p.T;
+  p.bc = { x: (p.ac.x - T.tx) / T.s, y: (p.ac.y - T.ty) / T.s, size: p.ac.size / T.s };
+}
+function clampCrop(c, W, H) {
+  c.size = Math.max(20, Math.min(c.size, W, H));
+  c.x = Math.min(Math.max(0, c.x), W - c.size);
+  c.y = Math.min(Math.max(0, c.y), H - c.size);
+}
+function clampLinked(p) {
+  const o = overlap(p);
+  p.ac.size = Math.max(20, Math.min(p.ac.size, o.x1 - o.x0, o.y1 - o.y0));
+  p.ac.x = Math.min(Math.max(o.x0, p.ac.x), o.x1 - p.ac.size);
+  p.ac.y = Math.min(Math.max(o.y0, p.ac.y), o.y1 - p.ac.size);
+  syncBefore(p);
+}
+function resize(p, which, factor) {  // 중심 유지하며 크기 변경
+  const apply = (c, W, H) => { const cx = c.x + c.size / 2, cy = c.y + c.size / 2; c.size *= factor; c.x = cx - c.size / 2; c.y = cy - c.size / 2; clampCrop(c, W, H); };
+  const A = PA(p), B = PB(p);
+  if (p.linked) { apply(p.ac, A.W, A.H); clampLinked(p); }
+  else {
+    if (which !== 'before' && A) apply(p.ac, A.W, A.H);
+    if (which !== 'after' && B) apply(p.bc, B.W, B.H);
+  }
+}
+function drawPreview(canvas, img, crop) {
+  const w = canvas.clientWidth || 140, dpr = window.devicePixelRatio || 1;
+  canvas.width = canvas.height = Math.round(w * dpr);
+  const ctx = canvas.getContext('2d');
+  ctx.imageSmoothingQuality = 'high';
+  const d = img.dk;
+  ctx.drawImage(img.disp, crop.x * d, crop.y * d, crop.size * d, crop.size * d, 0, 0, canvas.width, canvas.height);
+}
+
+/* ---------------- 저장 공통 ---------------- */
+async function cropToBlob(file, crop, outSize) {
+  const bmp = await createImageBitmap(file);
+  const size = outSize || Math.round(crop.size);
+  const c = new OffscreenCanvas(size, size), ctx = c.getContext('2d');
+  ctx.imageSmoothingQuality = 'high';
+  ctx.drawImage(bmp, crop.x, crop.y, crop.size, crop.size, 0, 0, size, size);
+  bmp.close();
+  return c.convertToBlob({ type: 'image/jpeg', quality: 0.93 });
+}
+async function writeFile(dir, name, blob) {
+  const fh = await dir.getFileHandle(name, { create: true });
+  const w = await fh.createWritable(); await w.write(blob); await w.close();
+}
+function download(name, blob) {
+  const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = name; a.click();
+  setTimeout(() => URL.revokeObjectURL(a.href), 2000);
+}
+
+/* =====================================================================
+   표지 · 개별공사 PSD 편집
+   - 아트보드별로 레이어를 직접 합성해서 미리보기/저장
+   - 클리핑 마스크 기준 레이어(사진 칸)에 새 사진을 넣고 위치·크기 조정
+   - 글자 레이어는 고치지 않으면 원본 픽셀 그대로, 고치면 같은 글꼴로 다시 그림
+   ===================================================================== */
+const TPL_OUT_DIR = '완성이미지';
+const PREVIEW_W = 560;            // 미리보기 캔버스 기준 폭(px)
+const tpl = { docs: [], sel: null, loadedFrom: null, photos: [] };
+const fontOk = {};
+
+/* ---- 탭 ---- */
+let curTab = 'man';
+function switchTab(t) {
+  curTab = t;
+  for (const [tab, tb, view, key] of [['tabMan', 'tbMan', 'manView', 'man'], ['tabTpl', 'tbTpl', 'tplView', 'tpl']]) {
+    $(tab).classList.toggle('on', t === key); $(tb).hidden = t !== key; $(view).hidden = t !== key;
+  }
+  if (t === 'man') renderManual();
+  if (t === 'tpl') { renderStrip(); renderDocs(); if (!tpl.docs.length) loadEmbedded(); }
+}
+$('tabTpl').onclick = () => switchTab('tpl');
+$('tabMan').onclick = () => switchTab('man');
+window.onRootChanged = () => { if (curTab === 'tpl') renderStrip(); };
+
+function tplStatus(t) { $('tplStatus').textContent = t; }
+
+/* ---- 내장 템플릿 (템플릿 폴더의 PSD를 템플릿데이터.js로 변환해 둔 것) ---- */
+let embeddedLoading = null;
+function loadEmbedded() {
+  if (embeddedLoading) return embeddedLoading;
+  return embeddedLoading = (async () => {
+    tplStatus('내장 템플릿 불러오는 중…');
+    if (!window.EMBEDDED_TEMPLATES) {
+      await new Promise((res, rej) => {
+        const s = document.createElement('script'); s.src = '템플릿데이터.js'; s.onload = res;
+        s.onerror = () => rej(new Error('내장 템플릿이 아직 없어요. 템플릿 폴더에 PSD를 넣고 템플릿_갱신.bat을 실행하거나, ‘PSD 파일 열기’로 직접 여세요.'));
+        document.head.appendChild(s);
+      });
+    }
+    const hydrate = async ls => {
+      for (const l of ls || []) {
+        if (l.children) await hydrate(l.children);
+        if (l.img) {
+          const im = new Image(); im.src = l.img; await im.decode();
+          const c = makeCanvas(im.naturalWidth, im.naturalHeight); c.getContext('2d').drawImage(im, 0, 0);
+          l.canvas = c; delete l.img;
+        }
+      }
+    };
+    for (const d of window.EMBEDDED_TEMPLATES) { await hydrate(d.children); await addDoc(d.name, d); }
+    window.EMBEDDED_TEMPLATES = null;
+    afterDocsLoaded('내장 템플릿');
+  })().catch(e => { embeddedLoading = null; tplStatus(e.message); });
+}
+$('btnPsd').onclick = () => $('psdInput').click();
+$('psdInput').onchange = e => { const f = [...e.target.files]; e.target.value = ''; if (f.length) loadPsds(f); };
+
+async function loadPsds(files) {
+  if (typeof agPsd === 'undefined') { tplStatus('ag-psd.js를 찾을 수 없어요. HTML 파일과 같은 폴더에 있어야 합니다.'); return; }
+  for (const f of files) {
+    tplStatus(`PSD 읽는 중… ${f.name} (${(f.size / 1048576).toFixed(0)}MB)`);
+    await tick(); await new Promise(r => setTimeout(r, 30));
+    let psd;
+    try { psd = agPsd.readPsd(await f.arrayBuffer(), { skipCompositeImageData: true, skipThumbnail: true }); }
+    catch (e) { tplStatus(`${f.name} 읽기 실패: ${e.message}`); continue; }
+    await addDoc(f.name, psd);
+  }
+  afterDocsLoaded('PSD 파일');
+}
+async function addDoc(name, psd) {
+  const doc = buildDoc(name, psd);
+  for (const n of doc.fonts) await ensureFont(n);
+  tpl.docs = tpl.docs.filter(d => d.name !== doc.name).concat(doc);
+}
+function afterDocsLoaded(src) {
+  tpl.docs.sort((a, b) => (/표지/.test(b.name) - /표지/.test(a.name)) || natural(a.name, b.name));
+  const missing = Object.entries(fontOk).filter(([, ok]) => !ok).map(([n]) => n);
+  tplStatus(`${src}: ${tpl.docs.map(d => d.name.replace(/\.psd$/i, '')).join(', ')}` + (missing.length ? ` · ⚠ 이 PC에 없는 글꼴: ${missing.join(', ')} (해당 글자를 고치면 기본 글꼴로 그려져요)` : ''));
+  updateTplSaveBtn();
+  renderDocs();
+}
+
+function buildDoc(fileName, psd) {
+  const doc = { name: fileName, base: fileName.replace(/\.psd$/i, ''), psd, boards: [], textGroups: new Map(), fonts: new Set() };
+  const tops = psd.children || [];
+  const boardsSrc = tops.filter(l => l.artboard);
+  const mk = (name, rect, layers) => ({ name, rect, layers, slots: [] });
+  if (boardsSrc.length) {
+    for (const g of boardsSrc) {
+      const r = g.artboard.rect;
+      doc.boards.push(mk(g.name, { left: r.left, top: r.top, right: r.right, bottom: r.bottom }, g.children || []));
+    }
+  } else {
+    doc.boards.push(mk(doc.base, { left: 0, top: 0, right: psd.width, bottom: psd.height }, tops));
+  }
+  // 화면에서 보기 좋은 순서(위→아래, 왼→오른)로
+  doc.boards.sort((a, b) => (a.rect.top - b.rect.top) || (a.rect.left - b.rect.left));
+  for (const b of doc.boards) scanLayers(doc, b, b.layers);
+  return doc;
+}
+function scanLayers(doc, board, layers) {
+  for (let i = 0; i < layers.length; i++) {
+    const L = layers[i];
+    if (L.children) { scanLayers(doc, board, L.children); continue; }
+    if (L.text) {
+      doc.fonts.add(L.text.style?.font?.name);
+      const key = L.name;
+      if (!doc.textGroups.has(key)) doc.textGroups.set(key, { orig: L.text.text, value: L.text.text, layers: [] });
+      doc.textGroups.get(key).layers.push(L);
+      L._tg = doc.textGroups.get(key);
+    }
+    if (L.clipping) continue;
+    const clipped = [];
+    for (let j = i + 1; j < layers.length && layers[j].clipping; j++) clipped.push(layers[j]);
+    if (clipped.length || /클리핑/.test(L.name)) {
+      board.slots.push({
+        base: L, clipped, board,
+        replace: clipped.filter(c => !c.text && !c.adjustment && !c.children),
+        img: null, imgName: '', z: 1, ox: 0, oy: 0,
+      });
+    }
+  }
+  doc.fonts.delete(undefined);
+}
+async function ensureFont(name) {
+  if (!name || name in fontOk) return;
+  try {
+    const ff = new FontFace('psd-' + name, `local("${name}"), local("${name.replace(/-/g, ' ')}")`);
+    await ff.load(); document.fonts.add(ff); fontOk[name] = true;
+  } catch (e) { fontOk[name] = false; }
+}
+
+/* ---- 합성 ---- */
+const BLEND = { 'pass through': 'source-over', normal: 'source-over', dissolve: 'source-over', 'linear dodge': 'lighter' };
+const blendOp = m => BLEND[m] || (m ? m.replace(/ /g, '-') : 'source-over');
+
+function makeCanvas(w, h) { const c = document.createElement('canvas'); c.width = Math.max(1, w); c.height = Math.max(1, h); return c; }
+
+function composeBoard(board, scale) {
+  const { rect } = board, W = rect.right - rect.left, H = rect.bottom - rect.top;
+  const c = makeCanvas(Math.round(W * scale), Math.round(H * scale)), ctx = c.getContext('2d');
+  ctx.imageSmoothingQuality = 'high';
+  ctx.fillStyle = '#fff'; ctx.fillRect(0, 0, c.width, c.height);
+  ctx.setTransform(scale, 0, 0, scale, -rect.left * scale, -rect.top * scale);
+  drawLayers(ctx, board.layers, board);
+  return c;
+}
+function withLayer(ctx, L, fn) {  // 투명도·블렌드를 적용해 레이어 하나를 별도 캔버스로 합성
+  const tmp = makeCanvas(ctx.canvas.width, ctx.canvas.height), t = tmp.getContext('2d');
+  t.imageSmoothingQuality = 'high';
+  t.setTransform(ctx.getTransform());
+  fn(t);
+  ctx.save(); ctx.setTransform(1, 0, 0, 1, 0, 0);
+  ctx.globalAlpha = L.opacity ?? 1; ctx.globalCompositeOperation = blendOp(L.blendMode);
+  ctx.drawImage(tmp, 0, 0); ctx.restore();
+}
+function drawLayers(ctx, layers, board) {
+  for (let i = 0; i < layers.length; i++) {
+    const L = layers[i];
+    if (L.clipping) continue;                       // 기준 레이어와 함께 그림
+    const clipped = [];
+    for (let j = i + 1; j < layers.length && layers[j].clipping; j++) clipped.push(layers[j]);
+    if (L.hidden) continue;
+    const slot = board.slots.find(s => s.base === L);
+    if (!clipped.length && !(slot && slot.img)) { drawOne(ctx, L, board); continue; }
+    withLayer(ctx, L, t => {
+      drawOne(t, L, board, true);
+      t.globalCompositeOperation = 'source-atop';
+      if (slot && slot.img) drawSlotImage(t, slot);
+      for (const C of clipped) {
+        if (C.hidden || (slot && slot.img && slot.replace.includes(C))) continue;
+        t.save(); t.globalAlpha = C.opacity ?? 1;
+        const op = blendOp(C.blendMode); if (op !== 'source-over') t.globalCompositeOperation = op;
+        drawOne(t, C, board, true); t.restore();
+      }
+    });
+  }
+}
+function drawOne(ctx, L, board, raw) {   // raw: 투명도/블렌드는 바깥에서 처리
+  if (L.hidden) return;
+  if (L.children) { withLayer(ctx, L, t => drawLayers(t, L.children, board)); return; }
+  const edited = L._tg && L._tg.value !== L._tg.orig;
+  if (!edited && !L.canvas) return;
+  const paint = t => edited ? drawText(t, L, L._tg.value) : t.drawImage(L.canvas, L.left, L.top);
+  if (raw) paint(ctx); else withLayer(ctx, L, paint);
+}
+function drawText(ctx, L, value) {
+  const t = L.text, st = t.style || {}, tr = t.transform || [1, 0, 0, 1, L.left, L.bottom];
+  const fname = st.font?.name, size = st.fontSize || 12;
+  ctx.save();
+  ctx.transform(tr[0], tr[1], tr[2], tr[3], tr[4], tr[5]);
+  ctx.font = `${size}px ${fontOk[fname] ? `"psd-${fname}"` : '"Pretendard", "Malgun Gothic", sans-serif'}`;
+  const c = st.fillColor || { r: 0, g: 0, b: 0 };
+  ctx.fillStyle = `rgb(${c.r},${c.g},${c.b})`;
+  const j = t.paragraphStyle?.justification || 'left';
+  ctx.textAlign = j.includes('center') ? 'center' : j.includes('right') ? 'right' : 'left';
+  ctx.textBaseline = 'alphabetic';
+  if (st.tracking) ctx.letterSpacing = (st.tracking / 1000 * size) + 'px';
+  const lead = st.autoLeading === false && st.leading ? st.leading : size * 1.2;
+  value.replace(/\r$/, '').split(/\r\n|\r|\n/).forEach((ln, i) => ctx.fillText(ln, 0, i * lead));
+  ctx.restore();
+}
+function slotRect(slot) {
+  const b = slot.base;
+  return { x: b.left, y: b.top, w: b.right - b.left, h: b.bottom - b.top };
+}
+function slotPlacement(slot) {
+  const r = slotRect(slot), iw = slot.img.width, ih = slot.img.height;
+  const k = Math.max(r.w / iw, r.h / ih) * slot.z, dw = iw * k, dh = ih * k;
+  const mx = (dw - r.w) / 2, my = (dh - r.h) / 2;
+  slot.ox = Math.max(-mx, Math.min(mx, slot.ox)); slot.oy = Math.max(-my, Math.min(my, slot.oy));
+  return { x: r.x - mx + slot.ox, y: r.y - my + slot.oy, w: dw, h: dh };
+}
+function drawSlotImage(ctx, slot) {
+  const p = slotPlacement(slot);
+  ctx.drawImage(slot.img, p.x, p.y, p.w, p.h);
+}
+
+/* ---- 사진 목록 ---- */
+async function thumbOf(item) {
+  if (item.thumb) return item.thumb;
+  const src = item.disp || await createImageBitmap(item.file);
+  const s = 200, k = s / Math.min(src.width, src.height);
+  const c = makeCanvas(s, s), x = c.getContext('2d');
+  x.drawImage(src, (s - src.width * k) / 2, (s - src.height * k) / 2, src.width * k, src.height * k);
+  if (!item.disp) src.close();
+  item.thumb = await new Promise(r => c.toBlob(b => r(URL.createObjectURL(b)), 'image/jpeg', .8));
+  return item.thumb;
+}
+async function renderStrip() {
+  // 파트별 탭에 넣은 사진도 함께 보여줌
+  const manA = [], manB = [];
+  for (const room of man.rooms) for (const r of room.rows) { if (r.A) manA.push(r.A); if (r.B) manB.push(r.B); }
+  const groups = [['직접 추가', tpl.photos], ['파트별 After', manA], ['파트별 Before', manB]];
+  const box = $('stripGrid'); box.innerHTML = '';
+  for (const [label, list] of groups) {
+    if (!list.length) continue;
+    const h = document.createElement('div'); h.className = 'hint'; h.style.gridColumn = '1/-1'; h.textContent = `${label} (${list.length})`;
+    box.appendChild(h);
+    for (const it of list) {
+      const img = document.createElement('img');
+      img.title = it.name; img.draggable = true;
+      img.onclick = () => { if (!tpl.sel) { alert('먼저 오른쪽에서 사진 칸을 클릭해 고르세요.'); return; } setSlotImage(tpl.sel, it.file); };
+      img.ondragstart = e => { tpl.dragItem = it; e.dataTransfer.setData('text/plain', it.name); };
+      box.appendChild(img);
+      thumbOf(it).then(u => img.src = u);
+    }
+  }
+  if (!box.children.length) box.innerHTML = '<div class="hint" style="grid-column:1/-1">비포애프터 매칭 탭에서 폴더를 불러오면 After/Before 사진이 여기에 나옵니다.</div>';
+}
+$('btnAddPhotos').onclick = () => $('photoInput').click();
+$('photoInput').onchange = e => {
+  for (const f of e.target.files) tpl.photos.push({ name: f.name, file: f });
+  e.target.value = ''; renderStrip();
+};
+
+async function setSlotImage(slot, file) {
+  tplStatus(`사진 넣는 중… ${file.name}`);
+  const full = await createImageBitmap(file);
+  const k = Math.min(1, 3200 / Math.max(full.width, full.height));
+  const img = k < 1 ? await createImageBitmap(full, { resizeWidth: Math.round(full.width * k), resizeHeight: Math.round(full.height * k), resizeQuality: 'high' }) : full;
+  if (img !== full) full.close();
+  if (slot.img && slot.img.close) slot.img.close();
+  Object.assign(slot, { img, imgName: file.name, z: 1, ox: 0, oy: 0 });
+  slot.board.save = true; updateTplSaveBtn();   // 사진을 바꾼 아트보드는 자동으로 저장 대상
+  tplStatus(`${slot.board.name} · ${slot.base.name} ← ${file.name}`);
+  slot.redraw && slot.redraw();
+}
+
+/* ---- 화면 ---- */
+function renderDocs() {
+  const box = $('docs');
+  if (!tpl.docs.length) { box.innerHTML = '<div class="empty">PSD를 불러오면 여기에 표시됩니다.</div>'; return; }
+  box.innerHTML = '';
+  for (const doc of tpl.docs) box.appendChild(buildDocCard(doc));
+}
+function buildDocCard(doc) {
+  const card = document.createElement('section'); card.className = 'card doc';
+  card.innerHTML = `<h2>${esc(doc.name)}</h2>`;
+  const redrawAll = () => doc.boards.forEach(b => b.redraw && b.redraw());
+  if (doc.textGroups.size) {
+    const tx = document.createElement('div'); tx.className = 'texts';
+    for (const [name, g] of doc.textGroups) {
+      const lab = document.createElement('label'); lab.textContent = name.trim() || '(글자)';
+      const multi = /[\r\n]/.test(g.orig.replace(/\r$/, ''));
+      const inp = document.createElement(multi ? 'textarea' : 'input');
+      inp.value = g.value.replace(/\r$/, '');
+      if (multi) inp.rows = 2;
+      const sync = () => { inp.classList.toggle('changed', g.value !== g.orig); };
+      let rt;
+      inp.oninput = () => {
+        g.value = inp.value === g.orig.replace(/\r$/, '') ? g.orig : inp.value;
+        sync(); clearTimeout(rt); rt = setTimeout(redrawAll, 120);
+      };
+      sync();
+      tx.append(lab, inp);
+    }
+    const note = document.createElement('div'); note.className = 'hint'; note.style.gridColumn = '1/-1';
+    note.textContent = `글자는 같은 이름의 레이어(아트보드 ${doc.boards.length}개)에 한꺼번에 적용됩니다. 고친 칸은 노란색으로 표시돼요.`;
+    tx.appendChild(note);
+    card.appendChild(tx);
+  }
+  const grid = document.createElement('div'); grid.className = 'boards';
+  for (const b of doc.boards) grid.appendChild(buildBoard(doc, b));
+  card.appendChild(grid);
+  return card;
+}
+function buildBoard(doc, board) {
+  const el = document.createElement('div'); el.className = 'board';
+  const W = board.rect.right - board.rect.left, H = board.rect.bottom - board.rect.top;
+  el.innerHTML = `<div class="lbl" style="display:flex;justify-content:space-between;align-items:center">
+    <span>${esc(board.name)} · ${W}×${H}</span>
+    <label class="chk" style="color:var(--ink);font-weight:600" title="사진을 바꾸면 자동으로 체크돼요"><input type="checkbox" class="bsave"> 저장</label></div>`;
+  const chk = el.querySelector('.bsave');
+  chk.checked = !!board.save;
+  chk.onchange = () => { board.save = chk.checked; updateTplSaveBtn(); };
+  board.syncSave = () => { chk.checked = !!board.save; el.style.borderColor = board.save ? 'var(--accent)' : ''; };
+  board.syncSave();
+  const cv = document.createElement('canvas'); el.appendChild(cv);
+  const rows = document.createElement('div'); el.appendChild(rows);
+  const scale = Math.min(1, (PREVIEW_W * (window.devicePixelRatio || 1)) / W);
+  let pending = false;
+  board.redraw = () => {
+    if (pending) return; pending = true;
+    requestAnimationFrame(() => {
+      pending = false;
+      const c = composeBoard(board, scale);
+      cv.width = c.width; cv.height = c.height;
+      const ctx = cv.getContext('2d'); ctx.drawImage(c, 0, 0);
+      if (tpl.sel && tpl.sel.board === board) {   // 선택된 칸 표시
+        const r = slotRect(tpl.sel), s = scale;
+        ctx.save(); ctx.strokeStyle = '#ffd400'; ctx.lineWidth = Math.max(2, 3 * s * 2); ctx.setLineDash([10, 6]);
+        ctx.strokeRect((r.x - board.rect.left) * s, (r.y - board.rect.top) * s, r.w * s, r.h * s); ctx.restore();
+      }
+      buildRows();
+    });
+  };
+  board.slots.forEach(s => s.redraw = board.redraw);
+  function buildRows() {
+    rows.innerHTML = '';
+    board.slots.forEach((s, i) => {
+      const r = document.createElement('div'); r.className = 'slotrow' + (tpl.sel === s ? ' sel' : '');
+      r.innerHTML = `<b style="cursor:pointer">사진 칸 ${board.slots.length > 1 ? i + 1 : ''}</b>
+        <span class="hint" style="max-width:150px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${s.img ? esc(s.imgName) : '원본 사진'}</span>
+        ${s.img ? '<label>확대 <input type="range" min="100" max="300" value="' + Math.round(s.z * 100) + '"></label><button class="rv">원래대로</button>' : ''}
+        <button class="pick">파일…</button>`;
+      r.querySelector('b').onclick = () => select(s);
+      r.querySelector('.pick').onclick = () => { const inp = document.createElement('input'); inp.type = 'file'; inp.accept = 'image/*'; inp.onchange = () => inp.files[0] && (select(s), setSlotImage(s, inp.files[0])); inp.click(); };
+      const rng = r.querySelector('input[type=range]');
+      if (rng) rng.oninput = () => { s.z = rng.value / 100; drawOnly(); };
+      const rv = r.querySelector('.rv');
+      if (rv) rv.onclick = () => {
+        s.img.close && s.img.close(); s.img = null;
+        if (!board.slots.some(x => x.img)) board.save = false;
+        updateTplSaveBtn(); board.redraw();
+      };
+      rows.appendChild(r);
+    });
+  }
+  // 슬라이더 조작 중엔 행을 다시 만들지 않도록 캔버스만 갱신
+  const drawOnly = () => { const c = composeBoard(board, scale); cv.getContext('2d').drawImage(c, 0, 0); };
+  function select(s) {
+    const prev = tpl.sel; tpl.sel = s;
+    if (prev && prev.board !== board) prev.board.redraw();
+    board.redraw();
+  }
+  const toBoard = e => {
+    const r = cv.getBoundingClientRect();
+    return { x: board.rect.left + (e.clientX - r.left) / r.width * W, y: board.rect.top + (e.clientY - r.top) / r.height * H };
+  };
+  const hit = p => {
+    for (let i = board.slots.length - 1; i >= 0; i--) {
+      const r = slotRect(board.slots[i]);
+      if (p.x >= r.x && p.x <= r.x + r.w && p.y >= r.y && p.y <= r.y + r.h) return board.slots[i];
+    }
+    return null;
+  };
+  let drag = null;
+  cv.addEventListener('pointerdown', e => {
+    const s = hit(toBoard(e)); if (!s) return;
+    if (tpl.sel !== s) select(s);
+    if (s.img) { drag = { s, p: toBoard(e) }; cv.setPointerCapture(e.pointerId); }
+  });
+  cv.addEventListener('pointermove', e => {
+    if (!drag) return;
+    const p = toBoard(e);
+    drag.s.ox += p.x - drag.p.x; drag.s.oy += p.y - drag.p.y; drag.p = p;
+    drawOnly();
+  });
+  const end = () => { if (drag) { drag = null; board.redraw(); } };
+  cv.addEventListener('pointerup', end); cv.addEventListener('pointercancel', end);
+  cv.addEventListener('wheel', e => {
+    const s = hit(toBoard(e)); if (!s || !s.img) return;
+    e.preventDefault();
+    s.z = Math.max(1, Math.min(3, s.z * (e.deltaY > 0 ? 1 / 1.05 : 1.05)));
+    board.redraw();
+  }, { passive: false });
+  // 사진 끌어다 놓기 (왼쪽 목록 또는 윈도우 탐색기)
+  cv.addEventListener('dragover', e => { if (hit(toBoard(e))) { e.preventDefault(); cv.classList.add('drop'); } });
+  cv.addEventListener('dragleave', () => cv.classList.remove('drop'));
+  cv.addEventListener('drop', e => {
+    e.preventDefault(); cv.classList.remove('drop');
+    const s = hit(toBoard(e)); if (!s) return;
+    const f = e.dataTransfer.files[0] || tpl.dragItem?.file;
+    tpl.dragItem = null;
+    if (f) { select(s); setSlotImage(s, f); }
+  });
+  board.redraw();
+  return el;
+}
+
+/* ---- 저장 (체크된 아트보드만) ---- */
+function updateTplSaveBtn() {
+  let n = 0;
+  for (const d of tpl.docs) for (const b of d.boards) { if (b.save) n++; b.syncSave && b.syncSave(); }
+  $('btnTplSave').textContent = n ? `선택한 이미지 저장 (${n})` : '이미지 저장';
+  $('btnTplSave').disabled = !n;
+}
+$('btnTplSave').onclick = async () => {
+  const targets = [];
+  for (const doc of tpl.docs) for (const b of doc.boards) if (b.save) targets.push([doc, b]);
+  if (!targets.length) { alert('저장할 이미지가 없어요. 사진을 바꾸거나 ‘저장’에 체크해 주세요.'); return; }
+  const fmt = $('tplFmt').value, type = fmt === 'png' ? 'image/png' : 'image/jpeg';
+  let dir = null;
+  try {
+    if (rootHandle) {
+      if ((await rootHandle.requestPermission({ mode: 'readwrite' })) !== 'granted') throw new Error('저장 권한이 없어요.');
+      dir = await rootHandle.getDirectoryHandle(TPL_OUT_DIR, { create: true });
+    } else if (hasFS) dir = await window.showDirectoryPicker({ id: 'ba-tpl-out', mode: 'readwrite' });
+  } catch (e) { if (e.name !== 'AbortError') alert(e.message); return; }
+  $('btnTplSave').disabled = true;
+  let n = 0;
+  try {
+    for (const [doc, b] of targets) {
+      tplStatus(`저장 중… ${doc.base} · ${b.name}`); await tick();
+      const c = composeBoard(b, 1);
+      const blob = await new Promise(r => c.toBlob(r, type, 0.95));
+      const name = `${doc.base}_${b.name}.${fmt}`.replace(/[\\/:*?"<>|]/g, '_');
+      if (dir) await writeFile(dir, name, blob); else download(name, blob);
+      n++;
+    }
+    tplStatus(`저장 완료: ${n}장` + (dir ? ` → ${rootHandle ? rootHandle.name + '/' : ''}${dir.name}` : ' → 다운로드 폴더'));
+  } catch (e) { alert('저장 실패: ' + e.message); }
+  updateTplSaveBtn();
+};
+
+/* =====================================================================
+   파트별 직접 배치 — 공간별 칸에 Before/After를 넣으면 1:1로 잘라 저장
+   ===================================================================== */
+const ROOMS = ['현관', '복도', '거실', '주방', '안방', '파우더룸', '안방욕실', '작은방1', '작은방2', '작은방3', '공용욕실'];
+const MAN_OUT_DIR = '비포애프터';
+function newRow() { return { A: null, B: null, T: null, score: 0, linked: false, ac: null, bc: null, busy: 0 }; }
+const man = { rooms: ROOMS.map(name => ({ name, rows: [newRow()], el: null })), built: false };
+function manStatus(t) { $('manStatus').textContent = t; }
+function ensureOrb() {
+  if (orb) return;
+  orb = new cv.ORB(ORB_FEATURES);
+  bf = new cv.BFMatcher(cv.NORM_HAMMING, false);
+  try { clahe = new cv.CLAHE(2.0, new cv.Size(8, 8)); } catch (e) { clahe = null; }
+}
+async function waitCv() { while (!cvReady) await new Promise(r => setTimeout(r, 200)); ensureOrb(); }
+function freeImg(it) { if (!it) return; it.des && it.des.delete(); it.disp && it.disp.close && it.disp.close(); }
+
+async function putFiles(room, rowIdx, side, files) {
+  files = files.filter(f => IMG_EXT.test(f.name)).sort((a, b) => natural(a.name, b.name));
+  if (!files.length) { manStatus('jpg / png / webp 사진만 넣을 수 있어요.'); return; }
+  await waitCv();
+  for (let i = 0; i < files.length; i++) {
+    const idx = rowIdx + i;
+    while (room.rows.length <= idx) room.rows.push(newRow());
+    const r = room.rows[idx];
+    manStatus(`${room.name} · ${side === 'B' ? 'Before' : 'After'} 사진 읽는 중… ${files[i].name}`);
+    r.busy++; renderRoom(room);
+    try { const img = await prepImage(files[i]); freeImg(r[side]); r[side] = img; }
+    catch (e) { alert(`${files[i].name}: 읽을 수 없는 사진이에요.`); }
+    r.busy--; autoCrop(r); renderRoom(room);
+  }
+  manStatus(`${room.name}에 ${side === 'B' ? 'Before' : 'After'} ${files.length}장을 넣었어요.`);
+}
+function autoCrop(r) {
+  r.T = null; r.score = 0;
+  if (r.A && r.B) {
+    const m = matchPair(r.B, r.A);
+    r.score = m ? m.score : 0;
+    if (r.score >= MIN_INLIERS) r.T = m.T;
+  }
+  r.linked = !!r.T;
+  if (r.A && r.B) defaultCrop(r);
+  else { r.ac = r.A ? centerSquare(r.A.W, r.A.H) : null; r.bc = r.B ? centerSquare(r.B.W, r.B.H) : null; }
+}
+
+function renderManual() {
+  if (man.built) return;
+  const v = $('manView');
+  v.innerHTML = '<div class="rooms" id="rooms"></div>';
+  for (const room of man.rooms) { room.el = document.createElement('section'); $('rooms').appendChild(room.el); renderRoom(room); }
+  man.built = true;
+}
+function renderRoom(room) {
+  const el = room.el; if (!el) return;
+  el.className = 'card room';
+  const filled = room.rows.filter(r => r.A || r.B).length;
+  el.innerHTML = `<div class="room-head"><b>${esc(room.name)}</b><span class="hint">${filled ? filled + '칸' : ''}</span>
+      <span class="grow"></span><button class="add">+ 칸 추가</button></div>
+    <div class="mrow mhead"><span></span><span>BEFORE</span><span>AFTER</span><span></span></div>`;
+  room.rows.forEach((r, i) => el.appendChild(buildRow(room, r, i)));
+  el.querySelector('.add').onclick = () => { room.rows.push(newRow()); renderRoom(room); };
+}
+function buildRow(room, r, i) {
+  const row = document.createElement('div'); row.className = 'mrow';
+  let badge = '';
+  if (r.busy) badge = '<span class="hint">읽는 중…</span>';
+  else if (r.A && r.B) badge = r.T ? '<span class="badge good" title="같은 구도로 맞춰 잘랐어요">구도 맞춤</span>'
+    : '<span class="badge warn" title="구도를 못 맞춰서 가운데를 잘랐어요. 끌어서 조정하세요">가운데 자름</span>';
+  row.innerHTML = `<span class="n">${i + 1}</span><div class="mbox" data-s="B"></div><div class="mbox" data-s="A"></div>
+    <div class="minfo">${badge}${r.A || r.B ? '<button class="re" title="자동으로 다시 자르기">다시 맞춤</button>' : ''}<button class="del" title="이 칸 삭제">삭제</button></div>`;
+  const draws = [];
+  row.redraw = () => draws.forEach(f => f());
+  for (const box of row.querySelectorAll('.mbox')) setupBox(room, r, i, box, box.dataset.s, row, draws);
+  const re = row.querySelector('.re');
+  if (re) re.onclick = () => { autoCrop(r); renderRoom(room); };
+  row.querySelector('.del').onclick = () => {
+    freeImg(r.A); freeImg(r.B);
+    room.rows.splice(i, 1); if (!room.rows.length) room.rows.push(newRow());
+    renderRoom(room);
+  };
+  requestAnimationFrame(row.redraw);
+  return row;
+}
+function setupBox(room, r, i, box, side, row, draws) {
+  const img = r[side], label = side === 'B' ? 'Before' : 'After';
+  const pick = () => {
+    const inp = document.createElement('input'); inp.type = 'file'; inp.accept = 'image/*'; inp.multiple = true;
+    inp.onchange = () => putFiles(room, i, side, [...inp.files]); inp.click();
+  };
+  box.ondragover = e => { e.preventDefault(); box.classList.add('drop'); };
+  box.ondragleave = () => box.classList.remove('drop');
+  box.ondrop = e => { e.preventDefault(); box.classList.remove('drop'); putFiles(room, i, side, [...e.dataTransfer.files]); };
+  if (!img) {
+    box.innerHTML = `<div class="ph">${label}<br><small>끌어 놓기 · 클릭</small></div>`;
+    box.onclick = pick;
+    return;
+  }
+  box.classList.add('filled');
+  box.title = `${img.name}\n끌어서 위치 이동 · 휠로 크기 조절 · 더블클릭으로 사진 바꾸기`;
+  const cvs = document.createElement('canvas'); box.appendChild(cvs);
+  box.ondblclick = pick;
+  const crop = () => side === 'A' ? r.ac : r.bc;
+  draws.push(() => crop() && drawPreview(cvs, img, crop()));
+  let last = null;
+  cvs.addEventListener('pointerdown', e => { last = [e.clientX, e.clientY]; cvs.setPointerCapture(e.pointerId); });
+  cvs.addEventListener('pointermove', e => {
+    if (!last) return;
+    const c = crop(), k = c.size / cvs.clientWidth;
+    const dx = -(e.clientX - last[0]) * k, dy = -(e.clientY - last[1]) * k;   // 사진을 끄는 방향으로 이동
+    last = [e.clientX, e.clientY];
+    if (r.linked) { const f = side === 'A' ? 1 : r.T.s; r.ac.x += dx * f; r.ac.y += dy * f; clampLinked(r); }
+    else { c.x += dx; c.y += dy; clampCrop(c, img.W, img.H); }
+    row.redraw();
+  });
+  const end = () => { last = null; };
+  cvs.addEventListener('pointerup', end); cvs.addEventListener('pointercancel', end);
+  cvs.addEventListener('wheel', e => {
+    e.preventDefault();
+    resize(r, side === 'A' ? 'after' : 'before', e.deltaY > 0 ? 1.04 : 1 / 1.04);
+    row.redraw();
+  }, { passive: false });
+}
+
+$('btnManClear').onclick = () => {
+  if (!confirm('모든 칸의 사진을 비울까요? (원본 사진 파일은 지워지지 않아요)')) return;
+  for (const room of man.rooms) { room.rows.forEach(r => { freeImg(r.A); freeImg(r.B); }); room.rows = [newRow()]; renderRoom(room); }
+  manStatus('모든 칸을 비웠어요.');
+};
+$('btnManSave').onclick = async () => {
+  const items = [];
+  for (const room of man.rooms) for (const r of room.rows) if ((r.A || r.B) && !r.busy) items.push({ room: room.name, r });
+  if (!items.length) { alert('넣은 사진이 없어요.'); return; }
+  let parent = null;
+  try {
+    if (rootHandle) {
+      if ((await rootHandle.requestPermission({ mode: 'readwrite' })) !== 'granted') throw new Error('저장 권한이 없어요.');
+      parent = rootHandle;
+    } else if (hasFS) {
+      manStatus(`‘${MAN_OUT_DIR}’ 폴더를 만들 위치(현장 폴더)를 골라 주세요.`);
+      parent = await window.showDirectoryPicker({ id: 'ba-man-out', mode: 'readwrite' });
+    }
+  } catch (e) { if (e.name !== 'AbortError') alert(e.message); return; }
+  const dir = parent ? await parent.getDirectoryHandle(MAN_OUT_DIR, { create: true }) : null;
+  const out = +$('manSize').value;
+  $('btnManSave').disabled = true;
+  try {
+    let n = 0;
+    for (const { room, r } of items) {
+      const num = String(++n).padStart(2, '0');
+      manStatus(`저장 중… ${n}/${items.length} (${room})`);
+      const size = out || Math.round(Math.min(...[r.ac?.size, r.bc?.size].filter(Boolean)));
+      for (const [img, c, tag] of [[r.B, r.bc, 'before'], [r.A, r.ac, 'after']]) {
+        if (!img) continue;
+        const blob = await cropToBlob(img.file, c, size);
+        const name = `${num}_${room}_${tag}.jpg`;
+        if (dir) await writeFile(dir, name, blob); else download(name, blob);
+      }
+    }
+    manStatus(`저장 완료: ${items.length}칸 → ${dir ? (parent.name + '/' + MAN_OUT_DIR) : '다운로드 폴더'}`);
+  } catch (e) { alert('저장 실패: ' + e.message); manStatus('저장 실패: ' + e.message); }
+  $('btnManSave').disabled = false;
+};
+window.__man = { man, putFiles };
+
+/* 테스트용 진입점 */
+window.__tpl = { tpl, loadPsds, loadEmbedded, setSlotImage, composeBoard, fontOk };
+renderManual();
+</script>
+<script src="ag-psd.js"></script>
+<script src="opencv.js" async onload="initCv()" onerror="manStatus('opencv.js를 불러오지 못했어요. HTML 파일과 같은 폴더에 있어야 합니다.')"></script>
+</body>
+</html>

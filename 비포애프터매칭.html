@@ -89,6 +89,24 @@
   .mbox .ph { text-align: center; color: var(--muted); font-size: 13px; line-height: 1.4; pointer-events: none; }
   .minfo { display: flex; flex-direction: column; gap: 6px; align-items: flex-start; font-size: 12px; }
   .minfo button { padding: 2px 9px; font-size: 12px; }
+  .notice { background: #fff6d6; border: 1px solid #f0d27a; border-left: 5px solid var(--accent); border-radius: 10px;
+    padding: 12px 14px; font-size: 13px; line-height: 1.7; }
+  .notice > b:first-child { display: block; font-size: 15px; color: #8a5a00; margin-bottom: 4px; }
+  dialog#draftDlg { border: 0; border-radius: 14px; padding: 0; width: min(640px, calc(100vw - 32px)); box-shadow: 0 20px 60px rgba(0,0,0,.25); }
+  dialog#draftDlg::backdrop { background: rgba(0,0,0,.35); }
+  .dlg-head { display: flex; align-items: center; padding: 14px 18px; border-bottom: 1px solid var(--line); }
+  .dlg-head h2 { font-size: 16px; margin: 0; flex: 1; }
+  .dlg-body { padding: 14px 18px; max-height: 60vh; overflow: auto; }
+  .dlg-new { display: flex; gap: 8px; margin-bottom: 14px; }
+  .dlg-new input { flex: 1; font: inherit; padding: 7px 10px; border: 1px solid var(--line); border-radius: 8px; }
+  .draft { display: flex; gap: 10px; align-items: center; padding: 10px 12px; border: 1px solid var(--line); border-radius: 10px; margin-bottom: 8px; }
+  .draft.auto { background: #fffbe6; border-color: #f0dc8a; }
+  .draft .meta { flex: 1; min-width: 0; }
+  .draft .meta b { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .draft .meta span { font-size: 12px; color: var(--muted); }
+  .draft button { padding: 5px 10px; font-size: 12px; }
+  .dlg-foot { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; padding: 12px 18px; border-top: 1px solid var(--line); background: var(--bg); }
+  button.danger { color: var(--bad); border-color: #e8c4bf; }
   @media (max-width: 760px) { #tplView { grid-template-columns: 1fr; } .strip { position: static; max-height: none; } }
   @media (max-width: 1000px) { .card-body { grid-template-columns: 1fr 1fr; } .preview { grid-column: 1 / -1; width: 100%; max-width: 420px; } }
   @media (max-width: 640px) { .card-body { grid-template-columns: 1fr; } header { padding: 10px 16px; } main { padding: 12px 16px; } }
@@ -100,6 +118,8 @@
   <div class="tabs"><button id="tabMan" class="on">파트별 비포애프터</button><button id="tabTpl">표지 · 개별공사 이미지</button></div>
   <button id="btnRoot" class="primary" title="저장할 현장 폴더를 고릅니다">현장 폴더 열기</button>
   <span class="folders" id="folders"></span>
+  <button id="btnDrafts" title="임시저장본 보기 · 불러오기 · 비우기">임시저장 관리</button>
+  <span class="hint" id="saveInd"></span>
   <span class="grow"></span>
   <div class="tb" id="tbTpl" hidden>
     <button id="btnPsd">PSD 파일 열기</button>
@@ -129,7 +149,16 @@
     <button id="btnAddPhotos" style="width:100%;margin-bottom:8px">사진 추가…</button>
     <div class="grid" id="stripGrid"></div>
   </aside>
-  <div class="docs" id="docs"><div class="empty">PSD를 불러오면 여기에 표시됩니다.</div></div>
+  <div class="docs">
+    <div class="notice">
+      <b>⚠ 중요 — 본인 PSD를 꼭 넣어 주세요</b>
+      이 탭은 <b>각자 가지고 있는 표지 · 개별공사 안내 PSD 템플릿</b>으로 작업합니다. 프로그램에는 PSD가 들어 있지 않아요.<br>
+      · 위의 <b>PSD 파일 열기</b>로 본인 PSD를 열어서 쓰거나,<br>
+      · 자주 쓰면 프로그램 폴더의 <b>템플릿</b> 폴더에 PSD를 넣고 <b>템플릿_갱신.bat</b>을 실행하면 다음부터 자동으로 열려요.<br>
+      · 표지 글자를 고치려면 PSD에 쓰인 글꼴(예: Freesentation)이 PC에 설치돼 있어야 해요.
+    </div>
+    <div class="docs" id="docs"><div class="empty">PSD를 불러오면 여기에 표시됩니다.</div></div>
+  </div>
 </main>
 <input type="file" id="psdInput" accept=".psd" multiple hidden>
 <input type="file" id="photoInput" accept="image/*" multiple hidden>
@@ -376,7 +405,9 @@ function loadEmbedded() {
       for (const l of ls || []) {
         if (l.children) await hydrate(l.children);
         if (l.img) {
-          const im = new Image(); im.src = l.img; await im.decode();
+          // img.decode()는 화면이 가려진 상태 등에서 끝나지 않을 때가 있어 onload로 기다림
+          const im = new Image();
+          await new Promise((res, rej) => { im.onload = res; im.onerror = () => rej(new Error('템플릿 이미지를 읽지 못했어요: ' + l.name)); im.src = l.img; });
           const c = makeCanvas(im.naturalWidth, im.naturalHeight); c.getContext('2d').drawImage(im, 0, 0);
           l.canvas = c; delete l.img;
         }
@@ -413,6 +444,7 @@ function afterDocsLoaded(src) {
   tplStatus(`${src}: ${tpl.docs.map(d => d.name.replace(/\.psd$/i, '')).join(', ')}` + (missing.length ? ` · ⚠ 이 PC에 없는 글꼴: ${missing.join(', ')} (해당 글자를 고치면 기본 글꼴로 그려져요)` : ''));
   updateTplSaveBtn();
   renderDocs();
+  if (pendingTpl) applyPendingTpl();   // 임시저장본에서 불러온 템플릿 작업 적용
 }
 
 function buildDoc(fileName, psd) {
@@ -596,10 +628,11 @@ async function setSlotImage(slot, file) {
   const img = k < 1 ? await createImageBitmap(full, { resizeWidth: Math.round(full.width * k), resizeHeight: Math.round(full.height * k), resizeQuality: 'high' }) : full;
   if (img !== full) full.close();
   if (slot.img && slot.img.close) slot.img.close();
-  Object.assign(slot, { img, imgName: file.name, z: 1, ox: 0, oy: 0 });
+  Object.assign(slot, { img, file, imgName: file.name, z: 1, ox: 0, oy: 0 });
   slot.board.save = true; updateTplSaveBtn();   // 사진을 바꾼 아트보드는 자동으로 저장 대상
   tplStatus(`${slot.board.name} · ${slot.base.name} ← ${file.name}`);
   slot.redraw && slot.redraw();
+  markDirty();
 }
 
 /* ---- 화면 ---- */
@@ -685,7 +718,7 @@ function buildBoard(doc, board) {
       if (rng) rng.oninput = () => { s.z = rng.value / 100; drawOnly(); };
       const rv = r.querySelector('.rv');
       if (rv) rv.onclick = () => {
-        s.img.close && s.img.close(); s.img = null;
+        s.img.close && s.img.close(); s.img = null; s.file = null;
         if (!board.slots.some(x => x.img)) board.save = false;
         updateTplSaveBtn(); board.redraw();
       };
@@ -811,6 +844,7 @@ async function putFiles(room, rowIdx, side, files) {
     r.busy--; autoCrop(r); renderRoom(room);
   }
   manStatus(`${room.name}에 ${side === 'B' ? 'Before' : 'After'} ${files.length}장을 넣었어요.`);
+  markDirty();
 }
 function autoCrop(r) {
   r.T = null; r.score = 0;
@@ -902,10 +936,14 @@ function setupBox(room, r, i, box, side, row, draws) {
   }, { passive: false });
 }
 
+function clearManual() {
+  for (const room of man.rooms) { room.rows.forEach(r => { freeImg(r.A); freeImg(r.B); }); room.rows = [newRow()]; renderRoom(room); }
+}
 $('btnManClear').onclick = () => {
   if (!confirm('모든 칸의 사진을 비울까요? (원본 사진 파일은 지워지지 않아요)')) return;
-  for (const room of man.rooms) { room.rows.forEach(r => { freeImg(r.A); freeImg(r.B); }); room.rows = [newRow()]; renderRoom(room); }
+  clearManual();
   manStatus('모든 칸을 비웠어요.');
+  markDirty();
 };
 $('btnManSave').onclick = async () => {
   const items = [];
@@ -943,9 +981,265 @@ $('btnManSave').onclick = async () => {
 };
 window.__man = { man, putFiles };
 
+/* =====================================================================
+   임시저장 — 브라우저 저장소(IndexedDB)에 작업을 보관
+   - 작업이 바뀔 때마다 '자동 저장'에 덮어씀 → 새로고침·창 닫기에도 유지
+   - '지금 작업 임시저장'으로 이름 붙인 저장본을 따로 남길 수 있음
+   - 사진 원본은 blobs 저장소에 한 번만 넣고, 저장본은 id로만 참조
+   ===================================================================== */
+const DB_NAME = 'lemon-photo-tool';
+let dbp = null, restoring = true, pendingTpl = null, saveTimer = null;
+let savedBlobs = new Set();
+function db() {
+  return dbp || (dbp = new Promise((res, rej) => {
+    const q = indexedDB.open(DB_NAME, 1);
+    q.onupgradeneeded = () => { const d = q.result; d.createObjectStore('drafts', { keyPath: 'id' }); d.createObjectStore('blobs'); };
+    q.onsuccess = () => res(q.result); q.onerror = () => rej(q.error);
+  }));
+}
+async function idb(store, mode, fn) {
+  const d = await db();
+  return new Promise((res, rej) => {
+    const t = d.transaction(store, mode), r = fn(t.objectStore(store));
+    t.oncomplete = () => res(r && 'result' in r ? r.result : undefined);
+    t.onerror = () => rej(t.error); t.onabort = () => rej(t.error || new Error('저장 공간이 부족해요.'));
+  });
+}
+const idbGet = (s, k) => idb(s, 'readonly', o => o.get(k));
+const idbAll = s => idb(s, 'readonly', o => o.getAll());
+const idbKeys = s => idb(s, 'readonly', o => o.getAllKeys());
+const idbPut = (s, v, k) => idb(s, 'readwrite', o => k === undefined ? o.put(v) : o.put(v, k));
+const idbDel = (s, k) => idb(s, 'readwrite', o => o.delete(k));
+const idbClear = s => idb(s, 'readwrite', o => o.clear());
+
+const newId = p => p + Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
+async function blobRef(file) {
+  if (!file) return null;
+  if (!file._bid) file._bid = newId('b_');
+  if (!savedBlobs.has(file._bid)) { await idbPut('blobs', file, file._bid); savedBlobs.add(file._bid); }
+  return { id: file._bid, name: file.name, size: file.size };
+}
+async function fileFromRef(ref) {
+  if (!ref) return null;
+  const b = await idbGet('blobs', ref.id);
+  if (!b) return null;
+  const f = b instanceof File ? b : new File([b], ref.name, { type: b.type });
+  f._bid = ref.id;
+  return f;
+}
+
+/* ---- 현재 작업 → 저장본 데이터 ---- */
+async function snapshot() {
+  const rooms = [];
+  for (const room of man.rooms) {
+    const rows = [];
+    for (const r of room.rows) {
+      rows.push({ A: await blobRef(r.A?.file), B: await blobRef(r.B?.file), ac: r.ac, bc: r.bc, T: r.T, linked: r.linked, score: r.score });
+    }
+    rooms.push({ name: room.name, rows });
+  }
+  let tplData;
+  if (!tpl.docs.length && pendingTpl) tplData = pendingTpl;      // 아직 템플릿을 안 열었으면 이전 값 유지
+  else {
+    tplData = { texts: {}, slots: [], saves: [], photos: [] };
+    for (const doc of tpl.docs) {
+      for (const [k, g] of doc.textGroups) if (g.value !== g.orig) (tplData.texts[doc.name] ||= {})[k] = g.value;
+      for (const b of doc.boards) {
+        if (b.save) tplData.saves.push([doc.name, b.name]);
+        for (let si = 0; si < b.slots.length; si++) {
+          const s = b.slots[si];
+          if (s.file) tplData.slots.push({ doc: doc.name, board: b.name, si, file: await blobRef(s.file), z: s.z, ox: s.ox, oy: s.oy });
+        }
+      }
+    }
+    for (const p of tpl.photos) tplData.photos.push(await blobRef(p.file));
+  }
+  return { man: { rooms }, tpl: tplData };
+}
+function draftStats(d) {
+  let photos = 0, rooms = new Set(), size = 0;
+  for (const room of d.man?.rooms || []) for (const r of room.rows) for (const ref of [r.A, r.B]) if (ref) { photos++; rooms.add(room.name); size += ref.size || 0; }
+  const t = d.tpl || {};
+  const slots = (t.slots || []).length, texts = Object.values(t.texts || {}).reduce((n, o) => n + Object.keys(o).length, 0);
+  for (const s of t.slots || []) size += s.file?.size || 0;
+  return { photos, rooms: [...rooms], slots, texts, size, empty: !photos && !slots && !texts && !(t.photos || []).length };
+}
+
+/* ---- 자동 저장 ---- */
+function markDirty() {
+  if (restoring) return;
+  clearTimeout(saveTimer);
+  saveTimer = setTimeout(autoSave, 1200);
+}
+async function autoSave() {
+  if (restoring) return;
+  try {
+    const s = await snapshot();
+    await idbPut('drafts', { id: 'auto', name: '자동 저장 (지금 하던 작업)', kind: 'auto', savedAt: Date.now(), ...s });
+    await gcBlobs();
+    $('saveInd').textContent = '자동 저장됨 ' + new Date().toLocaleTimeString('ko-KR', { hour: '2-digit', minute: '2-digit', second: '2-digit' });
+  } catch (e) { $('saveInd').textContent = '⚠ 자동 저장 실패: ' + e.message; }
+}
+async function gcBlobs() {   // 어떤 저장본도 쓰지 않는 사진 원본 삭제
+  const used = new Set();
+  for (const d of await idbAll('drafts')) {
+    for (const room of d.man?.rooms || []) for (const r of room.rows) { r.A && used.add(r.A.id); r.B && used.add(r.B.id); }
+    for (const s of d.tpl?.slots || []) s.file && used.add(s.file.id);
+    for (const p of d.tpl?.photos || []) p && used.add(p.id);
+  }
+  for (const k of await idbKeys('blobs')) if (!used.has(k)) { await idbDel('blobs', k); savedBlobs.delete(k); }
+}
+// 화면에서 무엇이든 조작하면 저장 예약 (사진 넣기처럼 오래 걸리는 작업은 끝날 때 따로 markDirty 호출)
+for (const ev of ['pointerup', 'input', 'change', 'drop']) document.addEventListener(ev, markDirty, true);
+document.addEventListener('wheel', markDirty, { capture: true, passive: true });
+document.addEventListener('visibilitychange', () => { if (document.hidden && saveTimer) { clearTimeout(saveTimer); saveTimer = null; autoSave(); } });
+
+/* ---- 저장본 → 화면 ---- */
+function resetTplWork() {
+  for (const doc of tpl.docs) {
+    for (const g of doc.textGroups.values()) g.value = g.orig;
+    for (const b of doc.boards) { b.save = false; for (const s of b.slots) { s.img && s.img.close && s.img.close(); s.img = null; s.file = null; } }
+  }
+  tpl.photos = [];
+}
+async function applyDraft(d) {
+  restoring = true;
+  try {
+    // 파트별
+    clearManual();
+    await waitCv();
+    for (const saved of d.man?.rooms || []) {
+      const room = man.rooms.find(r => r.name === saved.name);
+      if (!room) continue;
+      room.rows = saved.rows.map(() => newRow());
+      for (let i = 0; i < saved.rows.length; i++) {
+        const s = saved.rows[i], r = room.rows[i];
+        for (const side of ['A', 'B']) {
+          const f = await fileFromRef(s[side]);
+          if (f) { manStatus(`임시저장본 불러오는 중… ${room.name} ${f.name}`); try { r[side] = await prepImage(f); } catch (e) { } }
+        }
+        if (r.A && r.B && s.ac && s.bc) Object.assign(r, { ac: s.ac, bc: s.bc, T: s.T, linked: s.linked && !!s.T, score: s.score || 0 });
+        else autoCrop(r);
+      }
+      if (!room.rows.length) room.rows.push(newRow());
+      renderRoom(room);
+    }
+    // 표지 · 개별공사 (템플릿이 열려 있으면 바로, 아니면 열릴 때 적용)
+    resetTplWork();
+    pendingTpl = d.tpl || null;
+    if (tpl.docs.length) await applyPendingTpl();
+    else if (pendingTpl) for (const ref of pendingTpl.photos || []) { const f = await fileFromRef(ref); if (f) tpl.photos.push({ name: f.name, file: f }); }
+    if (curTab === 'tpl') renderStrip();
+  } finally { restoring = false; }
+}
+async function applyPendingTpl() {
+  const p = pendingTpl; if (!p) return;
+  pendingTpl = null;
+  const wasRestoring = restoring; restoring = true;
+  try {
+    resetTplWork();
+    for (const doc of tpl.docs) for (const [k, v] of Object.entries(p.texts?.[doc.name] || {})) { const g = doc.textGroups.get(k); if (g) g.value = v; }
+    for (const s of p.slots || []) {
+      const doc = tpl.docs.find(d => d.name === s.doc), b = doc?.boards.find(b => b.name === s.board), slot = b?.slots[s.si];
+      const f = slot && await fileFromRef(s.file);
+      if (!f) continue;
+      await setSlotImage(slot, f);
+      Object.assign(slot, { z: s.z || 1, ox: s.ox || 0, oy: s.oy || 0 });
+    }
+    for (const doc of tpl.docs) for (const b of doc.boards) b.save = (p.saves || []).some(([dn, bn]) => dn === doc.name && bn === b.name);
+    for (const ref of p.photos || []) { const f = await fileFromRef(ref); if (f) tpl.photos.push({ name: f.name, file: f }); }
+    renderDocs(); updateTplSaveBtn();
+    if (curTab === 'tpl') renderStrip();
+  } finally { restoring = wasRestoring; }
+}
+
+/* ---- 임시저장 관리 창 ---- */
+const fmtSize = n => n > 1048576 ? (n / 1048576).toFixed(1) + 'MB' : Math.max(1, Math.round(n / 1024)) + 'KB';
+const fmtTime = t => new Date(t).toLocaleString('ko-KR', { month: 'long', day: 'numeric', hour: '2-digit', minute: '2-digit' });
+const dlg = document.createElement('dialog'); dlg.id = 'draftDlg'; document.body.appendChild(dlg);
+async function openDrafts() {
+  if (saveTimer) { clearTimeout(saveTimer); saveTimer = null; await autoSave(); }
+  const drafts = (await idbAll('drafts')).sort((a, b) => (a.kind === 'auto' ? -1 : b.kind === 'auto' ? 1 : b.savedAt - a.savedAt));
+  let usage = '';
+  try { const e = await navigator.storage.estimate(); usage = `사용 중 ${fmtSize(e.usage || 0)}`; } catch (e) { }
+  const defName = `${rootHandle ? rootHandle.name + ' ' : ''}${new Date().toLocaleDateString('ko-KR')} 작업`;
+  dlg.innerHTML = `
+    <div class="dlg-head"><h2>임시저장 관리</h2><button class="x">닫기</button></div>
+    <div class="dlg-body">
+      <div class="hint" style="margin-bottom:10px">작업은 자동으로 저장돼서 새로고침하거나 창을 닫아도 그대로 남아요. 이 PC의 이 브라우저에만 저장됩니다.</div>
+      <div class="dlg-new"><input class="nm" value="${esc(defName)}"><button class="primary sv">지금 작업 임시저장</button></div>
+      <div class="list">${drafts.length ? '' : '<div class="hint">임시저장본이 없어요.</div>'}</div>
+    </div>
+    <div class="dlg-foot">
+      <span class="hint grow">${usage}</span>
+      <label class="chk"><input type="checkbox" class="wipeScreen" checked> 화면 작업도 함께 비우기</label>
+      <button class="danger clr">전체 비우기</button>
+    </div>`;
+  const list = dlg.querySelector('.list');
+  for (const d of drafts) {
+    const st = draftStats(d);
+    const parts = [];
+    if (st.photos) parts.push(`파트별 사진 ${st.photos}장 (${st.rooms.join(', ')})`);
+    if (st.slots) parts.push(`템플릿 사진 ${st.slots}칸`);
+    if (st.texts) parts.push(`글자 수정 ${st.texts}곳`);
+    const el = document.createElement('div'); el.className = 'draft' + (d.kind === 'auto' ? ' auto' : '');
+    el.innerHTML = `<div class="meta"><b>${esc(d.name)}</b><span>${fmtTime(d.savedAt)} · ${parts.join(' · ') || '비어 있음'}${st.size ? ' · ' + fmtSize(st.size) : ''}</span></div>
+      ${d.kind === 'auto' ? '' : '<button class="ld">불러오기</button>'}<button class="danger rm">삭제</button>`;
+    const ld = el.querySelector('.ld');
+    if (ld) ld.onclick = async () => {
+      if (!confirm(`‘${d.name}’을(를) 불러올까요?\n지금 화면의 작업은 이 저장본으로 바뀌어요. 남겨 두려면 먼저 ‘지금 작업 임시저장’을 누르세요.`)) return;
+      dlg.close(); await applyDraft(d); manStatus(`‘${d.name}’을(를) 불러왔어요.`); autoSave();
+    };
+    el.querySelector('.rm').onclick = async () => {
+      const msg = d.kind === 'auto' ? '자동 저장본을 지울까요?\n(화면의 작업은 그대로이고, 다음에 조작하면 다시 자동 저장돼요)' : `‘${d.name}’을(를) 지울까요? 되돌릴 수 없어요.`;
+      if (!confirm(msg)) return;
+      await idbDel('drafts', d.id); await gcBlobs(); openDrafts();
+    };
+    list.appendChild(el);
+  }
+  dlg.querySelector('.x').onclick = () => dlg.close();
+  dlg.querySelector('.sv').onclick = async () => {
+    const name = dlg.querySelector('.nm').value.trim() || defName;
+    const s = await snapshot();
+    if (draftStats(s).empty) { alert('저장할 작업이 없어요.'); return; }
+    try { await idbPut('drafts', { id: newId('m_'), name, kind: 'manual', savedAt: Date.now(), ...s }); }
+    catch (e) { alert('임시저장 실패: ' + e.message); return; }
+    openDrafts();
+  };
+  dlg.querySelector('.clr').onclick = async () => {
+    const wipe = dlg.querySelector('.wipeScreen').checked;
+    if (!confirm(`임시저장본 ${drafts.length}개를 모두 지울까요? 되돌릴 수 없어요.` + (wipe ? '\n화면의 작업(파트별 사진, 템플릿 사진·글자)도 함께 비워져요.' : ''))) return;
+    restoring = true; clearTimeout(saveTimer); saveTimer = null;
+    await idbClear('drafts'); await idbClear('blobs'); savedBlobs.clear();
+    if (wipe) { clearManual(); resetTplWork(); pendingTpl = null; renderDocs(); updateTplSaveBtn(); if (curTab === 'tpl') renderStrip(); }
+    restoring = false;
+    $('saveInd').textContent = '임시저장본을 모두 비웠어요';
+    if (!wipe) markDirty();
+    openDrafts();
+  };
+  if (!dlg.open) dlg.showModal();
+}
+$('btnDrafts').onclick = openDrafts;
+
+async function initDrafts() {
+  try {
+    savedBlobs = new Set(await idbKeys('blobs'));
+    const auto = await idbGet('drafts', 'auto');
+    if (auto && !draftStats(auto).empty) {
+      await applyDraft(auto);
+      const st = draftStats(auto);
+      manStatus(`이전에 하던 작업을 불러왔어요 (${fmtTime(auto.savedAt)} · 파트별 사진 ${st.photos}장${st.slots ? ` · 템플릿 사진 ${st.slots}칸` : ''}). 비우려면 ‘임시저장 관리’를 누르세요.`);
+      $('saveInd').textContent = '자동 저장 켜짐';
+    } else $('saveInd').textContent = '자동 저장 켜짐';
+  } catch (e) { $('saveInd').textContent = '⚠ 임시저장을 쓸 수 없어요: ' + e.message; }
+  restoring = false;
+}
+window.__drafts = { snapshot, autoSave, idbAll, applyDraft, openDrafts };
+
 /* 테스트용 진입점 */
 window.__tpl = { tpl, loadPsds, loadEmbedded, setSlotImage, composeBoard, fontOk };
 renderManual();
+initDrafts();
 </script>
 <script src="ag-psd.js"></script>
 <script src="opencv.js" async onload="initCv()" onerror="manStatus('opencv.js를 불러오지 못했어요. HTML 파일과 같은 폴더에 있어야 합니다.')"></script>

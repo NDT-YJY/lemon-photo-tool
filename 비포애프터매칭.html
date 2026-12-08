@@ -107,6 +107,28 @@
   .draft button { padding: 5px 10px; font-size: 12px; }
   .dlg-foot { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; padding: 12px 18px; border-top: 1px solid var(--line); background: var(--bg); }
   button.danger { color: var(--bad); border-color: #e8c4bf; }
+  #gifView .board .lbl label { display: none; }
+  .gifprev { display: flex; gap: 14px; align-items: flex-start; flex-wrap: wrap; margin-bottom: 12px; }
+  .gifprev canvas { width: 300px; max-width: 100%; border-radius: 8px; border: 1px solid var(--line); background: #eee; }
+  .gifprev .cap { font-size: 12px; color: var(--muted); }
+  .ldrop { border: 2px dashed #cfcfca; border-radius: 12px; padding: 20px; text-align: center; background: #fafaf8; cursor: pointer; }
+  .ldrop:hover { border-color: #aaa; }
+  #lvlView.drop .ldrop { border-color: var(--accent); background: #fffbe6; }
+  .lgrid { display: grid; grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); gap: 12px; align-items: start; }
+  .lcard { padding: 10px; }
+  .lhead { display: flex; gap: 8px; align-items: center; margin-bottom: 6px; min-width: 0; }
+  .lhead .fname { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .lhead .rm { padding: 1px 8px; }
+  .lpic { position: relative; background: #ddd; border-radius: 6px; overflow: hidden; min-height: 120px; }
+  .lpic canvas { width: 100%; display: block; cursor: pointer; touch-action: none; }
+  .lpic .cmp { position: absolute; left: 6px; top: 6px; background: rgba(0,0,0,.65); color: #fff; font-size: 11px; padding: 1px 7px; border-radius: 4px; display: none; }
+  .lpic.orig .cmp { display: block; }
+  .lctl { display: grid; grid-template-columns: max-content 1fr 44px; gap: 4px 8px; align-items: center; font-size: 12px; margin-top: 8px; }
+  .lctl input[type=range] { width: 100%; }
+  .lctl .lbtns { grid-column: 1 / -1; display: flex; gap: 10px; align-items: center; }
+  .lctl .lbtns button { padding: 3px 9px; font-size: 12px; }
+  .lpic.drawing canvas { cursor: crosshair; }
+  .ghint { font-size: 12px; line-height: 1.6; background: #eef6ff; border: 1px solid #cfe3fb; border-radius: 8px; padding: 6px 9px; margin-top: 8px; }
   @media (max-width: 760px) { #tplView { grid-template-columns: 1fr; } .strip { position: static; max-height: none; } }
   @media (max-width: 1000px) { .card-body { grid-template-columns: 1fr 1fr; } .preview { grid-column: 1 / -1; width: 100%; max-width: 420px; } }
   @media (max-width: 640px) { .card-body { grid-template-columns: 1fr; } header { padding: 10px 16px; } main { padding: 12px 16px; } }
@@ -115,7 +137,7 @@
 <body>
 <header>
   <h1>레몬 사진 도구</h1>
-  <div class="tabs"><button id="tabMan" class="on">파트별 비포애프터</button><button id="tabTpl">표지 · 개별공사 이미지</button></div>
+  <div class="tabs"><button id="tabMan" class="on">파트별 비포애프터</button><button id="tabLvl">수직 · 수평 맞춤</button><button id="tabTpl">표지 · 개별공사 이미지</button><button id="tabGif">비포애프터 GIF</button></div>
   <button id="btnRoot" class="primary" title="저장할 현장 폴더를 고릅니다">현장 폴더 열기</button>
   <span class="folders" id="folders"></span>
   <button id="btnDrafts" title="임시저장본 보기 · 불러오기 · 비우기">임시저장 관리</button>
@@ -136,9 +158,24 @@
         <option value="0">원본 크기</option>
       </select>
     </label>
+    <label class="chk" title="칸에 사진을 넣을 때 벽선·문틀을 찾아 기울기와 세로 원근을 자동으로 맞춥니다"><input type="checkbox" id="manLevel" checked> 넣을 때 수직·수평 자동 맞춤</label>
     <button id="btnManClear">전체 비우기</button>
     <button id="btnManSave" class="primary">1:1로 잘라 저장</button>
     <div id="manStatus" style="width:100%;color:var(--muted);font-size:13px">파트별 칸에 Before / After 사진을 끌어 놓거나 클릭해서 넣으세요. 여러 장을 한 번에 놓으면 아래 칸으로 차례대로 들어가요.</div>
+  </div>
+  <div class="tb" id="tbGif" hidden>
+    <button id="btnGifPsd">PSD 파일 열기</button>
+    <label>크기 <select id="gifSize"><option value="1080" selected>1080 × 1080</option><option value="1500">1500 × 1500</option><option value="2000">원본 (2000)</option></select></label>
+    <label>전환 <input type="number" id="gifDelay" min="0.2" max="10" step="0.1" value="1" style="width:56px;font:inherit;padding:6px;border:1px solid var(--line);border-radius:8px"> 초</label>
+    <button id="btnGifSave" class="primary" disabled>GIF 저장</button>
+    <div id="gifStatus" style="width:100%;color:var(--muted);font-size:13px">Before / After 사진 칸에 사진을 넣고 주소 글자를 고치면 번갈아 바뀌는 GIF로 저장해요.</div>
+  </div>
+  <div class="tb" id="tbLvl" hidden>
+    <button id="btnLvlAdd">사진 추가…</button>
+    <label class="chk"><input type="checkbox" id="lvlGridChk" checked> 격자 표시</label>
+    <button id="btnLvlClear">전체 비우기</button>
+    <button id="btnLvlSave" class="primary" disabled>맞춘 사진 저장</button>
+    <div id="lvlStatus" style="width:100%;color:var(--muted);font-size:13px">사진을 넣으면 한 장씩 벽선·문틀을 찾아 기울기와 세로 원근을 자동으로 맞춰요. 저장하면 현장 폴더 안 ‘수직수평본’ 폴더에 들어가요.</div>
   </div>
 </header>
 <main id="manView"></main>
@@ -160,9 +197,21 @@
     <div class="docs" id="docs"><div class="empty">PSD를 불러오면 여기에 표시됩니다.</div></div>
   </div>
 </main>
+<main id="lvlView" hidden></main>
+<main id="gifView" hidden>
+  <div class="notice">
+    <b>⚠ 중요 — 본인 GIF용 PSD를 꼭 넣어 주세요</b>
+    이 탭은 <b>앞뒤로 바뀌는 비포애프터 GIF PSD</b>(Before 그룹 · After 그룹이 프레임인 PSD)로 작업합니다. 프로그램에는 PSD가 들어 있지 않아요.<br>
+    · 위의 <b>PSD 파일 열기</b>로 열거나, <b>템플릿</b> 폴더에 파일 이름에 ‘gif’가 들어간 PSD를 넣고 <b>템플릿_갱신.bat</b>을 실행하면 자동으로 열려요.<br>
+    · 글자를 고치려면 PSD에 쓰인 글꼴(예: Paperlogy)이 PC에 설치돼 있어야 해요.
+  </div>
+  <div class="docs" id="gifDocs"><div class="empty">GIF용 PSD를 불러오면 여기에 표시됩니다.</div></div>
+</main>
 <input type="file" id="psdInput" accept=".psd" multiple hidden>
 <input type="file" id="photoInput" accept="image/*" multiple hidden>
 
+<script src="straighten.js"></script>
+<script src="gif-encoder.js"></script>
 <script>
 'use strict';
 /* ---------------- 설정 ---------------- */
@@ -376,14 +425,18 @@ const fontOk = {};
 let curTab = 'man';
 function switchTab(t) {
   curTab = t;
-  for (const [tab, tb, view, key] of [['tabMan', 'tbMan', 'manView', 'man'], ['tabTpl', 'tbTpl', 'tplView', 'tpl']]) {
+  for (const [tab, tb, view, key] of [['tabMan', 'tbMan', 'manView', 'man'], ['tabLvl', 'tbLvl', 'lvlView', 'lvl'], ['tabTpl', 'tbTpl', 'tplView', 'tpl'], ['tabGif', 'tbGif', 'gifView', 'gif']]) {
     $(tab).classList.toggle('on', t === key); $(tb).hidden = t !== key; $(view).hidden = t !== key;
   }
   if (t === 'man') renderManual();
+  if (t === 'lvl') renderLevel();
+  if (t === 'gif') { renderGif(); loadEmbedded(); }
   if (t === 'tpl') { renderStrip(); renderDocs(); if (!tpl.docs.length) loadEmbedded(); }
 }
 $('tabTpl').onclick = () => switchTab('tpl');
 $('tabMan').onclick = () => switchTab('man');
+$('tabLvl').onclick = () => switchTab('lvl');
+$('tabGif').onclick = () => switchTab('gif');
 window.onRootChanged = () => { if (curTab === 'tpl') renderStrip(); };
 
 function tplStatus(t) { $('tplStatus').textContent = t; }
@@ -434,16 +487,18 @@ async function loadPsds(files) {
   afterDocsLoaded('PSD 파일');
 }
 async function addDoc(name, psd) {
-  const doc = buildDoc(name, psd);
+  const isGif = isGifPsd(name, psd);
+  const doc = isGif ? buildGifDoc(name, psd) : buildDoc(name, psd);
   for (const n of doc.fonts) await ensureFont(n);
-  tpl.docs = tpl.docs.filter(d => d.name !== doc.name).concat(doc);
+  if (isGif) gif.docs = gif.docs.filter(d => d.name !== doc.name).concat(doc);
+  else tpl.docs = tpl.docs.filter(d => d.name !== doc.name).concat(doc);
 }
 function afterDocsLoaded(src) {
   tpl.docs.sort((a, b) => (/표지/.test(b.name) - /표지/.test(a.name)) || natural(a.name, b.name));
   const missing = Object.entries(fontOk).filter(([, ok]) => !ok).map(([n]) => n);
-  tplStatus(`${src}: ${tpl.docs.map(d => d.name.replace(/\.psd$/i, '')).join(', ')}` + (missing.length ? ` · ⚠ 이 PC에 없는 글꼴: ${missing.join(', ')} (해당 글자를 고치면 기본 글꼴로 그려져요)` : ''));
+  tplStatus(`${src}: ${allDocs().map(d => d.name.replace(/\.psd$/i, '')).join(', ')}` + (missing.length ? ` · ⚠ 이 PC에 없는 글꼴: ${missing.join(', ')} (해당 글자를 고치면 기본 글꼴로 그려져요)` : ''));
   updateTplSaveBtn();
-  renderDocs();
+  renderDocs(); renderGif();
   if (pendingTpl) applyPendingTpl();   // 임시저장본에서 불러온 템플릿 작업 적용
 }
 
@@ -471,7 +526,7 @@ function scanLayers(doc, board, layers) {
     if (L.children) { scanLayers(doc, board, L.children); continue; }
     if (L.text) {
       doc.fonts.add(L.text.style?.font?.name);
-      const key = L.name;
+      const key = doc.keyOf ? doc.keyOf(L.name) : L.name;
       if (!doc.textGroups.has(key)) doc.textGroups.set(key, { orig: L.text.text, value: L.text.text, layers: [] });
       doc.textGroups.get(key).layers.push(L);
       L._tg = doc.textGroups.get(key);
@@ -512,13 +567,26 @@ function composeBoard(board, scale) {
   drawLayers(ctx, board.layers, board);
   return c;
 }
-function withLayer(ctx, L, fn) {  // 투명도·블렌드를 적용해 레이어 하나를 별도 캔버스로 합성
+const fxList = (L, k) => { const fx = L.effects; if (!fx || fx.disabled) return []; const v = fx[k]; return (Array.isArray(v) ? v : v ? [v] : []).filter(x => x && x.enabled); };
+const fxColor = (c, a) => `rgba(${Math.round(c?.r ?? 0)},${Math.round(c?.g ?? 0)},${Math.round(c?.b ?? 0)},${a ?? 1})`;
+function withLayer(ctx, L, fn) {  // 투명도·블렌드·레이어 효과(색 채우기, 그림자)를 적용해 레이어 하나를 별도 캔버스로 합성
   const tmp = makeCanvas(ctx.canvas.width, ctx.canvas.height), t = tmp.getContext('2d');
   t.imageSmoothingQuality = 'high';
-  t.setTransform(ctx.getTransform());
+  const m = ctx.getTransform(), s = Math.hypot(m.a, m.b) || 1;
+  t.setTransform(m);
   fn(t);
+  for (const f of fxList(L, 'solidFill')) {      // 색 채우기 (Color Overlay)
+    t.save(); t.setTransform(1, 0, 0, 1, 0, 0); t.globalCompositeOperation = 'source-atop';
+    t.fillStyle = fxColor(f.color, f.opacity ?? 1); t.fillRect(0, 0, tmp.width, tmp.height); t.restore();
+  }
   ctx.save(); ctx.setTransform(1, 0, 0, 1, 0, 0);
   ctx.globalAlpha = L.opacity ?? 1; ctx.globalCompositeOperation = blendOp(L.blendMode);
+  const sh = fxList(L, 'dropShadow')[0];
+  if (sh) {                                      // 그림자 (Drop Shadow)
+    const a = (sh.angle ?? 90) * Math.PI / 180, d = (sh.distance?.value || 0) * s;
+    ctx.shadowColor = fxColor(sh.color, sh.opacity ?? 0.5); ctx.shadowBlur = (sh.size?.value || 0) * s * 0.75;
+    ctx.shadowOffsetX = -Math.cos(a) * d; ctx.shadowOffsetY = Math.sin(a) * d;
+  }
   ctx.drawImage(tmp, 0, 0); ctx.restore();
 }
 function drawLayers(ctx, layers, board) {
@@ -534,11 +602,18 @@ function drawLayers(ctx, layers, board) {
       drawOne(t, L, board, true);
       t.globalCompositeOperation = 'source-atop';
       if (slot && slot.img) drawSlotImage(t, slot);
+      let gray = false;
       for (const C of clipped) {
         if (C.hidden || (slot && slot.img && slot.replace.includes(C))) continue;
+        if (C.adjustment) { if (C.adjustment.type === 'black & white') gray = true; continue; }
         t.save(); t.globalAlpha = C.opacity ?? 1;
         const op = blendOp(C.blendMode); if (op !== 'source-over') t.globalCompositeOperation = op;
         drawOne(t, C, board, true); t.restore();
+      }
+      if (gray) {   // 흑백 조정 레이어 (Before 사진 흑백 처리 등)
+        const c = t.canvas, g = makeCanvas(c.width, c.height), gx = g.getContext('2d');
+        gx.filter = 'grayscale(1)'; gx.drawImage(c, 0, 0);
+        t.save(); t.setTransform(1, 0, 0, 1, 0, 0); t.globalCompositeOperation = 'copy'; t.drawImage(g, 0, 0); t.restore();
       }
     });
   }
@@ -664,7 +739,7 @@ function buildDocCard(doc) {
       tx.append(lab, inp);
     }
     const note = document.createElement('div'); note.className = 'hint'; note.style.gridColumn = '1/-1';
-    note.textContent = `글자는 같은 이름의 레이어(아트보드 ${doc.boards.length}개)에 한꺼번에 적용됩니다. 고친 칸은 노란색으로 표시돼요.`;
+    note.textContent = doc.isGif ? `글자는 Before · After 프레임에 한꺼번에 적용됩니다. 고친 칸은 노란색으로 표시돼요.` : `글자는 같은 이름의 레이어(아트보드 ${doc.boards.length}개)에 한꺼번에 적용됩니다. 고친 칸은 노란색으로 표시돼요.`;
     tx.appendChild(note);
     card.appendChild(tx);
   }
@@ -813,6 +888,96 @@ $('btnTplSave').onclick = async () => {
 };
 
 /* =====================================================================
+   비포애프터 GIF — Before 그룹 · After 그룹이 프레임인 PSD를 번갈아 바뀌는 GIF로
+   - 프레임마다 사진 칸(클리핑) 교체, 글자는 이름이 같은 레이어(… 복사 포함)에 한꺼번에 적용
+   ===================================================================== */
+const gif = { docs: [], timer: null, f: 0, delaySet: false };
+function allDocs() { return tpl.docs.concat(gif.docs); }
+function gifStatus(t) { $('gifStatus').textContent = t; }
+function isGifPsd(name, psd) {
+  const anim = psd.animations || psd.imageResources?.animations;
+  return /gif/i.test(name) || (anim?.frames?.length >= 2);
+}
+function buildGifDoc(fileName, psd) {
+  const doc = { name: fileName, base: fileName.replace(/\.psd$/i, ''), psd, boards: [], textGroups: new Map(), fonts: new Set(), isGif: true,
+    keyOf: n => n.replace(/\s*복사(\s*\d+)?$/, '').replace(/\s+/g, ' ').trim() };
+  const tops = psd.children || [], ab = tops.find(l => l.artboard);
+  const r = ab ? ab.artboard.rect : { left: 0, top: 0, right: psd.width, bottom: psd.height };
+  const rect = { left: r.left, top: r.top, right: r.right, bottom: r.bottom };
+  const list = ab ? ab.children || [] : tops;
+  const rank = l => /비포|before|공사\s*전/i.test(l.name) ? 0 : /애프터|after|공사\s*후/i.test(l.name) ? 1 : 2;
+  const groups = list.filter(l => l.children).map((l, i) => [l, i]).sort((a, b) => rank(a[0]) - rank(b[0]) || a[1] - b[1]).map(x => x[0]);
+  if (groups.length < 2) doc.boards.push({ name: doc.base, rect, layers: list, slots: [] });
+  else for (const g of groups) doc.boards.push({ name: g.name, rect, slots: [], layers: list.map(l => groups.includes(l) ? { ...l, hidden: l !== g } : l) });
+  for (const b of doc.boards) scanLayers(doc, b, b.layers.filter(l => !l.hidden));
+  const anim = psd.animations || psd.imageResources?.animations;
+  doc.delay = anim?.frames?.[0]?.delay || 1;
+  return doc;
+}
+function renderGif() {
+  const box = $('gifDocs');
+  clearTimeout(gif.timer);
+  $('btnGifSave').disabled = !gif.docs.length;
+  if (!gif.docs.length) { box.innerHTML = '<div class="empty">GIF용 PSD를 불러오면 여기에 표시됩니다.</div>'; return; }
+  box.innerHTML = '';
+  for (const doc of gif.docs) {
+    const card = buildDocCard(doc);
+    const pv = document.createElement('div'); pv.className = 'gifprev';
+    pv.innerHTML = `<div><canvas></canvas><div class="cap">미리보기 — 저장될 GIF처럼 ${doc.boards.map(b => esc(b.name)).join(' ↔ ')} 번갈아 보여요</div></div>
+      <div class="hint" style="max-width:420px">· 아래 프레임에서 <b>사진 칸을 클릭</b>한 뒤 ‘파일…’을 누르거나 사진을 칸 위로 끌어 놓으세요.<br>
+      · 사진은 끌어서 위치, 휠로 확대해요. Before 사진은 PSD처럼 흑백으로 바뀌어요.<br>
+      · 주소 같은 글자는 위 칸에서 고치면 Before · After에 함께 적용돼요.</div>`;
+    card.insertBefore(pv, card.children[1]);
+    doc.card = card; doc.prev = pv.querySelector('canvas');
+    box.appendChild(card);
+  }
+  if (!gif.delaySet) { $('gifDelay').value = gif.docs[0].delay; gif.delaySet = true; }
+  const tickGif = () => {
+    gif.f++;
+    if (curTab === 'gif') for (const doc of gif.docs) {
+      const cs = doc.card.querySelectorAll('.board canvas'); if (!cs.length) continue;
+      const s = cs[gif.f % cs.length]; if (!s.width || s.width < 2) continue;
+      doc.prev.width = s.width; doc.prev.height = s.height; doc.prev.getContext('2d').drawImage(s, 0, 0);
+    }
+    gif.timer = setTimeout(tickGif, Math.max(200, (+$('gifDelay').value || 1) * 1000));
+  };
+  gif.timer = setTimeout(tickGif, 300);
+}
+$('btnGifPsd').onclick = () => $('psdInput').click();
+$('btnGifSave').onclick = async () => {
+  if (!gif.docs.length) return;
+  let dir = null;
+  try {
+    if (rootHandle) {
+      if ((await rootHandle.requestPermission({ mode: 'readwrite' })) !== 'granted') throw new Error('저장 권한이 없어요.');
+      dir = await rootHandle.getDirectoryHandle(TPL_OUT_DIR, { create: true });
+    } else if (hasFS) dir = await window.showDirectoryPicker({ id: 'ba-gif-out', mode: 'readwrite' });
+  } catch (e) { if (e.name !== 'AbortError') alert(e.message); return; }
+  const size = +$('gifSize').value, delay = Math.round(Math.max(0.2, +$('gifDelay').value || 1) * 100);
+  $('btnGifSave').disabled = true;
+  try {
+    for (const doc of gif.docs) {
+      const W = doc.boards[0].rect.right - doc.boards[0].rect.left, scale = Math.min(1, size / W);
+      const frames = [];
+      let w = 0, h = 0;
+      for (const b of doc.boards) {
+        gifStatus(`GIF 만드는 중… ${b.name} 그리는 중`); await tick();
+        const c = composeBoard(b, scale); w = c.width; h = c.height;
+        frames.push({ data: c.getContext('2d').getImageData(0, 0, w, h).data, delay });
+      }
+      gifStatus(`GIF 만드는 중… 색 정리 · 압축 (${w}×${h})`); await tick();
+      const blob = new Blob([GifEncoder.encode(frames, w, h)], { type: 'image/gif' });
+      const name = `${doc.base}.gif`.replace(/[\\/:*?"<>|]/g, '_');
+      if (dir) await writeFile(dir, name, blob); else download(name, blob);
+      gifStatus(`저장 완료: ${name} (${(blob.size / 1048576).toFixed(1)}MB, ${w}×${h}, ${frames.length}장면 · ${delay / 100}초 간격)` + (dir ? ` → ${rootHandle ? rootHandle.name + '/' : ''}${dir.name}` : ' → 다운로드 폴더'));
+      gif.lastBlob = blob;
+    }
+  } catch (e) { alert('GIF 저장 실패: ' + e.message); gifStatus('GIF 저장 실패: ' + e.message); }
+  $('btnGifSave').disabled = false;
+};
+window.__gif = gif;
+
+/* =====================================================================
    파트별 직접 배치 — 공간별 칸에 Before/After를 넣으면 1:1로 잘라 저장
    ===================================================================== */
 const ROOMS = ['현관', '복도', '거실', '주방', '안방', '파우더룸', '안방욕실', '작은방1', '작은방2', '작은방3', '공용욕실'];
@@ -833,17 +998,21 @@ async function putFiles(room, rowIdx, side, files) {
   files = files.filter(f => IMG_EXT.test(f.name)).sort((a, b) => natural(a.name, b.name));
   if (!files.length) { manStatus('jpg / png / webp 사진만 넣을 수 있어요.'); return; }
   await waitCv();
+  const level = $('manLevel').checked;
+  let leveled = 0;
   for (let i = 0; i < files.length; i++) {
     const idx = rowIdx + i;
     while (room.rows.length <= idx) room.rows.push(newRow());
     const r = room.rows[idx];
-    manStatus(`${room.name} · ${side === 'B' ? 'Before' : 'After'} 사진 읽는 중… ${files[i].name}`);
+    manStatus(`${room.name} · ${side === 'B' ? 'Before' : 'After'} 사진 ${level ? '수직·수평 맞추는' : '읽는'} 중… ${files[i].name}`);
     r.busy++; renderRoom(room);
-    try { const img = await prepImage(files[i]); freeImg(r[side]); r[side] = img; }
+    let f = files[i];
+    if (level) { try { const o = await autoLevelFile(f); if (o.file !== f) { f = o.file; leveled++; } } catch (e) { } }
+    try { const img = await prepImage(f); freeImg(r[side]); r[side] = img; }
     catch (e) { alert(`${files[i].name}: 읽을 수 없는 사진이에요.`); }
     r.busy--; autoCrop(r); renderRoom(room);
   }
-  manStatus(`${room.name}에 ${side === 'B' ? 'Before' : 'After'} ${files.length}장을 넣었어요.`);
+  manStatus(`${room.name}에 ${side === 'B' ? 'Before' : 'After'} ${files.length}장을 넣었어요.` + (level ? ` (수직·수평 맞춤 ${leveled}장)` : ''));
   markDirty();
 }
 function autoCrop(r) {
@@ -980,6 +1149,275 @@ $('btnManSave').onclick = async () => {
   $('btnManSave').disabled = false;
 };
 window.__man = { man, putFiles };
+try { $('manLevel').checked = localStorage.getItem('manLevel') !== '0'; } catch (e) { }
+$('manLevel').onchange = () => { try { localStorage.setItem('manLevel', $('manLevel').checked ? '1' : '0'); } catch (e) { } };
+
+/* =====================================================================
+   수직 · 수평 맞춤 — 벽선·문틀을 찾아 사진마다 기울기와 세로 원근을 자동으로 맞춤
+   (계산은 straighten.js, 변형은 OpenCV warpPerspective)
+   ===================================================================== */
+const LVL_OUT_DIR = '수직수평본';
+const LVL_PREV = 1200;     // 미리보기·분석용 축소 크기(긴 변)
+const lvl = { items: [], built: false };
+function lvlStatus(t) { $('lvlStatus').textContent = t; }
+
+async function lvlLoad(file) {
+  const bmp = await createImageBitmap(file);     // EXIF 회전 반영
+  const W = bmp.width, H = bmp.height, k = Math.min(1, LVL_PREV / Math.max(W, H));
+  const src = makeCanvas(Math.round(W * k), Math.round(H * k));
+  src.getContext('2d', { willReadFrequently: true }).drawImage(bmp, 0, 0, src.width, src.height);
+  bmp.close();
+  return { W, H, src };
+}
+function lvlAnalyze(src) {
+  const id = src.getContext('2d', { willReadFrequently: true }).getImageData(0, 0, src.width, src.height);
+  return Straighten.analyze(id.data, id.width, id.height);
+}
+function lvlPlan(it, w, h) {
+  if (!it.res || it.off || Straighten.isIdentity(it.res, it.strength, it.fine)) return null;
+  return Straighten.plan(it.res, it.strength, it.fine, w, h);
+}
+function warpTo(srcCanvas, plan, out, interp) {
+  const src = cv.imread(srcCanvas), dst = new cv.Mat(), M = cv.matFromArray(3, 3, cv.CV_64F, plan.px);
+  try {
+    cv.warpPerspective(src, dst, M, new cv.Size(srcCanvas.width, srcCanvas.height), interp ?? cv.INTER_LINEAR, cv.BORDER_REPLICATE, new cv.Scalar());
+    cv.imshow(out, dst);
+  } finally { src.delete(); dst.delete(); M.delete(); }
+}
+// 원본 크기로 보정한 JPEG (보정할 게 없으면 null)
+async function lvlRenderFull(it) {
+  const p = lvlPlan(it, it.W, it.H);
+  if (!p) return null;
+  const bmp = await createImageBitmap(it.file);
+  const c = makeCanvas(bmp.width, bmp.height);
+  c.getContext('2d').drawImage(bmp, 0, 0); bmp.close();
+  const out = document.createElement('canvas');
+  warpTo(c, p, out, cv.INTER_CUBIC);
+  c.width = c.height = 1;
+  const blob = await new Promise(r => out.toBlob(r, 'image/jpeg', 0.95));
+  out.width = out.height = 1;
+  return blob;
+}
+const jpgName = name => name.replace(/\.[^.]+$/, '') + '.jpg';
+// 파트별 탭에서 사진을 넣을 때 사용
+async function autoLevelFile(file) {
+  await waitCv();
+  const it = { file, ...(await lvlLoad(file)), fine: 0, off: false };
+  it.res = lvlAnalyze(it.src); it.strength = it.res.strength;
+  it.src.width = it.src.height = 1;
+  const blob = await lvlRenderFull(it);
+  if (!blob) return { file, res: it.res };
+  return { file: new File([blob], jpgName(file.name), { type: 'image/jpeg' }), res: it.res };
+}
+
+function lvlBadge(it) {
+  if (it.busy) return '<span class="hint">맞추는 중…</span>';
+  const r = it.res;
+  if (!r) return '';
+  if (r.err) return '<span class="badge bad">읽기 실패</span>';
+  if (it.drawing) return '<span class="badge warn">기준선 그리는 중</span>';
+  if (it.off) return '<span class="badge warn" title="보정하지 않고 원본 그대로 저장해요">원본 유지</span>';
+  if (!r.ok) return it.fine ? '<span class="badge good">직접 회전</span>'
+    : '<span class="badge bad" title="확실한 벽선·문틀을 찾지 못했어요. ‘기준선 그리기’로 직접 맞춰 주세요">확인 필요</span>';
+  const t = `기울기 ${(-r.roll).toFixed(1)}° · 세로 원근 ${(-r.pitch).toFixed(1)}° 보정`;
+  if (r.mode === 'manual') return `<span class="badge good" title="${t}">직접 맞춤</span>`;
+  if (r.already && !it.fine) return '<span class="badge good" title="이미 수직·수평이 맞아요">이미 맞음</span>';
+  return `<span class="badge good" title="${t}">${r.mode === 'upright' ? '수직·수평 맞춤' : '기울기 맞춤'}</span>`;
+}
+function lvlCard(it) {
+  const el = document.createElement('div'); el.className = 'card lcard'; it.el = el;
+  const r = it.res, canPitch = !!(r?.ok && Math.abs(r.pitch) > 0.05 && !(r.already && r.mode !== 'manual'));
+  const head = `<div class="lhead"><span class="fname" title="${esc(it.name)}">${esc(it.name)}</span>${lvlBadge(it)}<button class="rm" title="목록에서 빼기 (원본 파일은 그대로)">×</button></div>`;
+  if (it.drawing) {
+    const n = it.draft.length;
+    el.innerHTML = head + `<div class="lpic drawing"><canvas></canvas></div>
+      <div class="ghint">문틀 · 벽 모서리 · 샤워부스 프레임처럼 <b>실제로 똑바로 서 있는 선</b>을 따라 사진 위에서 끌어 주세요.<br>
+        <b>세로선 2개</b>(왼쪽·오른쪽 떨어진 곳) → 기울기 + 세로 원근 · <b>1개</b> → 기울기만 · 끝점은 끌어서 옮길 수 있어요. (${n}/2)</div>
+      <div class="lctl"><div class="lbtns"><button class="primary ap" ${n ? '' : 'disabled'}>적용</button><button class="clr" ${n ? '' : 'disabled'}>선 지우기</button><button class="cc">취소</button></div></div>`;
+    el.querySelector('.ap').onclick = () => {
+      const res = Straighten.fromGuides(it.draft, it.W, it.H);
+      if (!res.ok) { alert('선이 너무 짧아요. 조금 더 길게 그려 주세요.'); return; }
+      Object.assign(it, { res, strength: res.strength, fine: 0, off: false, drawing: false, draft: null });
+      lvlRefresh(it); markDirty();
+    };
+    el.querySelector('.clr').onclick = () => { it.draft = []; lvlRefresh(it); };
+    el.querySelector('.cc').onclick = () => { it.drawing = false; it.draft = null; lvlRefresh(it); };
+    el.querySelector('.rm').onclick = () => { lvl.items.splice(lvl.items.indexOf(it), 1); el.remove(); updateLvlBtn(); markDirty(); };
+    setupGuideCanvas(it, el.querySelector('canvas'));
+    return el;
+  }
+  const needs = r && !r.ok && !r.err;
+  el.innerHTML = head + `
+    <div class="lpic"><canvas title="누르고 있으면 원본과 비교"></canvas><span class="cmp">원본</span></div>
+    <div class="lctl">
+      <span title="위·아래로 모이는 세로선을 펴는 정도">세로 원근</span><input type="range" class="st" min="0" max="100" step="1" ${canPitch ? '' : 'disabled'}><span class="sv"></span>
+      <span title="사진 전체를 조금 더 돌립니다">회전</span><input type="range" class="fn" min="-5" max="5" step="0.1"><span class="fv"></span>
+      <div class="lbtns"><button class="gd ${needs ? 'primary' : ''}" title="문틀·벽 모서리를 따라 선을 그어 직접 맞춥니다">기준선 그리기</button><button class="auto" title="자동으로 계산한 값으로 되돌립니다">자동값</button><label class="chk"><input type="checkbox" class="off"> 원본 유지</label></div>
+    </div>`;
+  const st = el.querySelector('.st'), fn = el.querySelector('.fn'), off = el.querySelector('.off');
+  const show = () => { el.querySelector('.sv').textContent = canPitch ? Math.round(it.strength * 100) + '%' : '-'; el.querySelector('.fv').textContent = (it.fine > 0 ? '+' : '') + (+it.fine).toFixed(1) + '°'; };
+  st.value = Math.round((it.strength ?? 1) * 100); fn.value = it.fine || 0; off.checked = !!it.off; show();
+  let raf = 0;
+  const redraw = () => { cancelAnimationFrame(raf); raf = requestAnimationFrame(() => lvlDraw(it)); };
+  st.oninput = () => { it.strength = st.value / 100; show(); redraw(); };
+  fn.oninput = () => { it.fine = +fn.value; show(); redraw(); };
+  fn.onchange = st.onchange = () => lvlRefresh(it);
+  off.onchange = () => { it.off = off.checked; lvlRefresh(it); };
+  el.querySelector('.gd').onclick = () => {
+    if (!it.src) return;
+    it.drawing = true; it.draft = (it.res?.mode === 'manual' && it.res.guides) ? it.res.guides.map(g => ({ a: g.a.slice(), b: g.b.slice() })) : [];
+    lvlRefresh(it);
+  };
+  el.querySelector('.auto').onclick = () => {
+    if (it.autoRes) it.res = it.autoRes;
+    it.strength = it.res?.strength ?? 1; it.fine = 0; it.off = false; lvlRefresh(it); markDirty();
+  };
+  el.querySelector('.rm').onclick = () => { lvl.items.splice(lvl.items.indexOf(it), 1); el.remove(); updateLvlBtn(); markDirty(); };
+  const cvs = el.querySelector('canvas'), pic = el.querySelector('.lpic');
+  const orig = on => { it.showOrig = on; pic.classList.toggle('orig', on); lvlDraw(it); };
+  cvs.addEventListener('pointerdown', e => { cvs.setPointerCapture(e.pointerId); orig(true); });
+  for (const ev of ['pointerup', 'pointercancel']) cvs.addEventListener(ev, () => it.showOrig && orig(false));
+  return el;
+}
+// 기준선 그리기: 빈 곳에서 끌면 새 선, 끝점 근처를 끌면 그 끝점 이동
+function setupGuideCanvas(it, cvs) {
+  let drag = null;
+  const pos = e => { const b = cvs.getBoundingClientRect(); return [Math.min(1, Math.max(0, (e.clientX - b.left) / b.width)), Math.min(1, Math.max(0, (e.clientY - b.top) / b.height))]; };
+  cvs.addEventListener('pointerdown', e => {
+    const p = pos(e), b = cvs.getBoundingClientRect();
+    let best = null, bd = 16;
+    it.draft.forEach((g, gi) => ['a', 'b'].forEach(k => { const d = Math.hypot((g[k][0] - p[0]) * b.width, (g[k][1] - p[1]) * b.height); if (d < bd) { bd = d; best = { g: gi, k }; } }));
+    if (!best) {
+      if (it.draft.length >= 2) { lvlStatus('선은 2개까지예요. 끝점을 끌어서 옮기거나 ‘선 지우기’를 누르세요.'); return; }
+      it.draft.push({ a: p, b: p.slice() }); best = { g: it.draft.length - 1, k: 'b', fresh: true };
+    }
+    drag = best; cvs.setPointerCapture(e.pointerId); lvlDraw(it);
+  });
+  cvs.addEventListener('pointermove', e => { if (!drag) return; it.draft[drag.g][drag.k] = pos(e); lvlDraw(it); });
+  const end = () => {
+    if (!drag) return;
+    const g = it.draft[drag.g], b = cvs.getBoundingClientRect();
+    if (Math.hypot((g.b[0] - g.a[0]) * b.width, (g.b[1] - g.a[1]) * b.height) < 20) it.draft.splice(drag.g, 1);   // 너무 짧으면 버림
+    drag = null; lvlRefresh(it);
+  };
+  cvs.addEventListener('pointerup', end); cvs.addEventListener('pointercancel', end);
+}
+function lvlDraw(it) {
+  if (!it.el || !it.src || it.src.width < 2) return;
+  const cvs = it.el.querySelector('canvas');
+  if (it.drawing) {
+    cvs.width = it.src.width; cvs.height = it.src.height;
+    const ctx = cvs.getContext('2d'), w = cvs.width, h = cvs.height, u = Math.max(w, h) / 400;
+    ctx.drawImage(it.src, 0, 0);
+    for (const g of it.draft) {
+      for (const [color, wd] of [['rgba(0,0,0,.5)', 5 * u], ['#2f9bff', 2.5 * u]]) {
+        ctx.strokeStyle = color; ctx.lineWidth = wd; ctx.beginPath(); ctx.moveTo(g.a[0] * w, g.a[1] * h); ctx.lineTo(g.b[0] * w, g.b[1] * h); ctx.stroke();
+      }
+      for (const k of ['a', 'b']) { ctx.fillStyle = '#fff'; ctx.strokeStyle = '#2f9bff'; ctx.lineWidth = 2 * u; ctx.beginPath(); ctx.arc(g[k][0] * w, g[k][1] * h, 6 * u, 0, Math.PI * 2); ctx.fill(); ctx.stroke(); }
+    }
+    return;
+  }
+  let p = null;
+  if (!it.showOrig) { try { p = lvlPlan(it, it.src.width, it.src.height); } catch (e) { p = null; } }
+  if (p) warpTo(it.src, p, cvs);
+  else { cvs.width = it.src.width; cvs.height = it.src.height; cvs.getContext('2d').drawImage(it.src, 0, 0); }
+  if ($('lvlGridChk').checked && !it.showOrig) {
+    const ctx = cvs.getContext('2d'), w = cvs.width, h = cvs.height, n = 6;
+    ctx.save();
+    for (const [color, wd] of [['rgba(0,0,0,.35)', 3], ['rgba(255,255,255,.75)', 1]]) {
+      ctx.strokeStyle = color; ctx.lineWidth = wd; ctx.beginPath();
+      for (let i = 1; i < n; i++) { const x = Math.round(w * i / n) + .5, y = Math.round(h * i / n) + .5; ctx.moveTo(x, 0); ctx.lineTo(x, h); ctx.moveTo(0, y); ctx.lineTo(w, y); }
+      ctx.stroke();
+    }
+    ctx.restore();
+  }
+}
+function lvlRefresh(it) {
+  if (!it.el || !it.el.isConnected) return;
+  const old = it.el, nw = lvlCard(it);
+  old.replaceWith(nw); lvlDraw(it);
+}
+function updateLvlBtn() {
+  const n = lvl.items.filter(it => it.src && !it.busy).length;
+  $('btnLvlSave').disabled = !n || lvl.items.some(it => it.busy);
+  $('btnLvlSave').textContent = n ? `맞춘 사진 저장 (${n})` : '맞춘 사진 저장';
+}
+function renderLevel() {
+  const v = $('lvlView');
+  if (!lvl.built) {
+    v.innerHTML = `<div class="ldrop" id="lvlDrop"><b>사진을 여기에 끌어 놓거나 클릭해서 추가</b><br>
+      <span class="hint">가로 · 세로 사진 모두 한 장씩 벽선·문틀을 찾아 기울기와 위아래로 모이는 세로선을 자동으로 맞춰요.
+      사진을 누르고 있으면 원본과 비교돼요. 자동이 어색하면 슬라이더로 조절하세요.</span></div><div class="lgrid" id="lvlGrid"></div>`;
+    $('lvlDrop').onclick = lvlPick;
+    v.ondragover = e => { e.preventDefault(); v.classList.add('drop'); };
+    v.ondragleave = e => { if (!v.contains(e.relatedTarget)) v.classList.remove('drop'); };
+    v.ondrop = e => { e.preventDefault(); v.classList.remove('drop'); lvlAdd([...e.dataTransfer.files]); };
+    lvl.built = true;
+  }
+  const g = $('lvlGrid'); g.innerHTML = '';
+  for (const it of lvl.items) { g.appendChild(lvlCard(it)); lvlDraw(it); }
+  updateLvlBtn();
+}
+function lvlPick() {
+  const inp = document.createElement('input'); inp.type = 'file'; inp.accept = 'image/*'; inp.multiple = true;
+  inp.onchange = () => lvlAdd([...inp.files]); inp.click();
+}
+$('btnLvlAdd').onclick = lvlPick;
+$('lvlGridChk').onchange = () => lvl.items.forEach(lvlDraw);
+async function lvlAdd(files) {
+  files = files.filter(f => IMG_EXT.test(f.name)).sort((a, b) => natural(a.name, b.name));
+  if (!files.length) { lvlStatus('jpg / png / webp 사진만 넣을 수 있어요.'); return; }
+  await waitCv();
+  const news = files.map(file => ({ file, name: file.name, busy: true, strength: 1, fine: 0, off: false }));
+  lvl.items.push(...news);
+  renderLevel();
+  let n = 0;
+  for (const it of news) {
+    lvlStatus(`수직·수평 맞추는 중… ${++n}/${news.length} · ${it.name}`); await tick();
+    try { Object.assign(it, await lvlLoad(it.file)); it.res = it.autoRes = lvlAnalyze(it.src); it.strength = it.res.strength; }
+    catch (e) { it.res = { ok: false, mode: 'none', err: true }; }
+    it.busy = false; lvlRefresh(it); updateLvlBtn();
+  }
+  const bad = news.filter(it => it.res && !it.res.ok).length;
+  lvlStatus(`${news.length}장 맞춤 완료` + (bad ? ` · ‘확인 필요’ ${bad}장은 회전 슬라이더로 직접 맞춰 주세요.` : '. 확인 후 ‘맞춘 사진 저장’을 누르세요.'));
+  markDirty();
+}
+function clearLevel() {
+  lvl.items = [];
+  if (lvl.built) renderLevel();
+}
+$('btnLvlClear').onclick = () => {
+  if (!lvl.items.length || !confirm('목록의 사진을 모두 비울까요? (원본 사진 파일은 지워지지 않아요)')) return;
+  clearLevel(); lvlStatus('모두 비웠어요.'); markDirty();
+};
+$('btnLvlSave').onclick = async () => {
+  const items = lvl.items.filter(it => it.src && !it.busy);
+  if (!items.length) return;
+  let parent = null;
+  try {
+    if (rootHandle) {
+      if ((await rootHandle.requestPermission({ mode: 'readwrite' })) !== 'granted') throw new Error('저장 권한이 없어요.');
+      parent = rootHandle;
+    } else if (hasFS) {
+      lvlStatus(`‘${LVL_OUT_DIR}’ 폴더를 만들 위치(현장 폴더)를 골라 주세요.`);
+      parent = await window.showDirectoryPicker({ id: 'ba-lvl-out', mode: 'readwrite' });
+    }
+  } catch (e) { if (e.name !== 'AbortError') alert(e.message); return; }
+  const dir = parent ? await parent.getDirectoryHandle(LVL_OUT_DIR, { create: true }) : null;
+  $('btnLvlSave').disabled = true;
+  let n = 0, same = 0;
+  try {
+    for (const it of items) {
+      lvlStatus(`저장 중… ${++n}/${items.length} · ${it.name}`); await tick();
+      let blob = await lvlRenderFull(it), name = jpgName(it.name);
+      if (!blob) { blob = it.file; name = it.name; same++; }      // 보정할 게 없으면 원본 그대로
+      if (dir) await writeFile(dir, name, blob); else download(name, blob);
+    }
+    lvlStatus(`저장 완료: ${items.length}장${same ? ` (그대로 ${same}장)` : ''} → ${dir ? parent.name + '/' + LVL_OUT_DIR : '다운로드 폴더'}`);
+  } catch (e) { alert('저장 실패: ' + e.message); lvlStatus('저장 실패: ' + e.message); }
+  updateLvlBtn();
+};
+window.__lvl = { lvl, lvlAdd, autoLevelFile, lvlRenderFull };
 
 /* =====================================================================
    임시저장 — 브라우저 저장소(IndexedDB)에 작업을 보관
@@ -1039,10 +1477,10 @@ async function snapshot() {
     rooms.push({ name: room.name, rows });
   }
   let tplData;
-  if (!tpl.docs.length && pendingTpl) tplData = pendingTpl;      // 아직 템플릿을 안 열었으면 이전 값 유지
+  if (!allDocs().length && pendingTpl) tplData = pendingTpl;      // 아직 템플릿을 안 열었으면 이전 값 유지
   else {
     tplData = { texts: {}, slots: [], saves: [], photos: [] };
-    for (const doc of tpl.docs) {
+    for (const doc of allDocs()) {
       for (const [k, g] of doc.textGroups) if (g.value !== g.orig) (tplData.texts[doc.name] ||= {})[k] = g.value;
       for (const b of doc.boards) {
         if (b.save) tplData.saves.push([doc.name, b.name]);
@@ -1054,7 +1492,9 @@ async function snapshot() {
     }
     for (const p of tpl.photos) tplData.photos.push(await blobRef(p.file));
   }
-  return { man: { rooms }, tpl: tplData };
+  const lvlData = [];
+  for (const it of lvl.items) if (it.file && !it.res?.err) lvlData.push({ f: await blobRef(it.file), res: it.busy ? null : it.res, autoRes: it.busy ? null : it.autoRes, strength: it.strength, fine: it.fine, off: it.off });
+  return { man: { rooms }, tpl: tplData, lvl: lvlData };
 }
 function draftStats(d) {
   let photos = 0, rooms = new Set(), size = 0;
@@ -1062,7 +1502,9 @@ function draftStats(d) {
   const t = d.tpl || {};
   const slots = (t.slots || []).length, texts = Object.values(t.texts || {}).reduce((n, o) => n + Object.keys(o).length, 0);
   for (const s of t.slots || []) size += s.file?.size || 0;
-  return { photos, rooms: [...rooms], slots, texts, size, empty: !photos && !slots && !texts && !(t.photos || []).length };
+  const lvlN = (d.lvl || []).length;
+  for (const p of d.lvl || []) size += p.f?.size || 0;
+  return { photos, rooms: [...rooms], slots, texts, lvl: lvlN, size, empty: !photos && !slots && !texts && !lvlN && !(t.photos || []).length };
 }
 
 /* ---- 자동 저장 ---- */
@@ -1086,6 +1528,7 @@ async function gcBlobs() {   // 어떤 저장본도 쓰지 않는 사진 원본 
     for (const room of d.man?.rooms || []) for (const r of room.rows) { r.A && used.add(r.A.id); r.B && used.add(r.B.id); }
     for (const s of d.tpl?.slots || []) s.file && used.add(s.file.id);
     for (const p of d.tpl?.photos || []) p && used.add(p.id);
+    for (const p of d.lvl || []) p.f && used.add(p.f.id);
   }
   for (const k of await idbKeys('blobs')) if (!used.has(k)) { await idbDel('blobs', k); savedBlobs.delete(k); }
 }
@@ -1096,7 +1539,7 @@ document.addEventListener('visibilitychange', () => { if (document.hidden && sav
 
 /* ---- 저장본 → 화면 ---- */
 function resetTplWork() {
-  for (const doc of tpl.docs) {
+  for (const doc of allDocs()) {
     for (const g of doc.textGroups.values()) g.value = g.orig;
     for (const b of doc.boards) { b.save = false; for (const s of b.slots) { s.img && s.img.close && s.img.close(); s.img = null; s.file = null; } }
   }
@@ -1124,10 +1567,22 @@ async function applyDraft(d) {
       if (!room.rows.length) room.rows.push(newRow());
       renderRoom(room);
     }
+    // 수직 · 수평
+    lvl.items = [];
+    for (const s of d.lvl || []) {
+      const f = await fileFromRef(s.f);
+      if (!f) continue;
+      manStatus(`임시저장본 불러오는 중… 수직·수평 ${f.name}`);
+      const it = { file: f, name: f.name, strength: s.strength ?? 1, fine: s.fine || 0, off: !!s.off };
+      try { Object.assign(it, await lvlLoad(f)); it.autoRes = s.autoRes || (s.res && s.res.mode !== 'manual' ? s.res : lvlAnalyze(it.src)); it.res = s.res || it.autoRes; if (s.strength == null) it.strength = it.res.strength; }
+      catch (e) { it.res = { ok: false, mode: 'none', err: true }; }
+      lvl.items.push(it);
+    }
+    if (lvl.built) renderLevel();
     // 표지 · 개별공사 (템플릿이 열려 있으면 바로, 아니면 열릴 때 적용)
     resetTplWork();
     pendingTpl = d.tpl || null;
-    if (tpl.docs.length) await applyPendingTpl();
+    if (allDocs().length) await applyPendingTpl();
     else if (pendingTpl) for (const ref of pendingTpl.photos || []) { const f = await fileFromRef(ref); if (f) tpl.photos.push({ name: f.name, file: f }); }
     if (curTab === 'tpl') renderStrip();
   } finally { restoring = false; }
@@ -1138,17 +1593,17 @@ async function applyPendingTpl() {
   const wasRestoring = restoring; restoring = true;
   try {
     resetTplWork();
-    for (const doc of tpl.docs) for (const [k, v] of Object.entries(p.texts?.[doc.name] || {})) { const g = doc.textGroups.get(k); if (g) g.value = v; }
+    for (const doc of allDocs()) for (const [k, v] of Object.entries(p.texts?.[doc.name] || {})) { const g = doc.textGroups.get(k); if (g) g.value = v; }
     for (const s of p.slots || []) {
-      const doc = tpl.docs.find(d => d.name === s.doc), b = doc?.boards.find(b => b.name === s.board), slot = b?.slots[s.si];
+      const doc = allDocs().find(d => d.name === s.doc), b = doc?.boards.find(b => b.name === s.board), slot = b?.slots[s.si];
       const f = slot && await fileFromRef(s.file);
       if (!f) continue;
       await setSlotImage(slot, f);
       Object.assign(slot, { z: s.z || 1, ox: s.ox || 0, oy: s.oy || 0 });
     }
-    for (const doc of tpl.docs) for (const b of doc.boards) b.save = (p.saves || []).some(([dn, bn]) => dn === doc.name && bn === b.name);
+    for (const doc of allDocs()) for (const b of doc.boards) b.save = (p.saves || []).some(([dn, bn]) => dn === doc.name && bn === b.name);
     for (const ref of p.photos || []) { const f = await fileFromRef(ref); if (f) tpl.photos.push({ name: f.name, file: f }); }
-    renderDocs(); updateTplSaveBtn();
+    renderDocs(); renderGif(); updateTplSaveBtn();
     if (curTab === 'tpl') renderStrip();
   } finally { restoring = wasRestoring; }
 }
@@ -1180,6 +1635,7 @@ async function openDrafts() {
     const st = draftStats(d);
     const parts = [];
     if (st.photos) parts.push(`파트별 사진 ${st.photos}장 (${st.rooms.join(', ')})`);
+    if (st.lvl) parts.push(`수직·수평 사진 ${st.lvl}장`);
     if (st.slots) parts.push(`템플릿 사진 ${st.slots}칸`);
     if (st.texts) parts.push(`글자 수정 ${st.texts}곳`);
     const el = document.createElement('div'); el.className = 'draft' + (d.kind === 'auto' ? ' auto' : '');
@@ -1208,10 +1664,10 @@ async function openDrafts() {
   };
   dlg.querySelector('.clr').onclick = async () => {
     const wipe = dlg.querySelector('.wipeScreen').checked;
-    if (!confirm(`임시저장본 ${drafts.length}개를 모두 지울까요? 되돌릴 수 없어요.` + (wipe ? '\n화면의 작업(파트별 사진, 템플릿 사진·글자)도 함께 비워져요.' : ''))) return;
+    if (!confirm(`임시저장본 ${drafts.length}개를 모두 지울까요? 되돌릴 수 없어요.` + (wipe ? '\n화면의 작업(파트별 사진, 수직·수평 사진, 템플릿 사진·글자)도 함께 비워져요.' : ''))) return;
     restoring = true; clearTimeout(saveTimer); saveTimer = null;
     await idbClear('drafts'); await idbClear('blobs'); savedBlobs.clear();
-    if (wipe) { clearManual(); resetTplWork(); pendingTpl = null; renderDocs(); updateTplSaveBtn(); if (curTab === 'tpl') renderStrip(); }
+    if (wipe) { clearManual(); clearLevel(); resetTplWork(); pendingTpl = null; renderDocs(); renderGif(); updateTplSaveBtn(); if (curTab === 'tpl') renderStrip(); }
     restoring = false;
     $('saveInd').textContent = '임시저장본을 모두 비웠어요';
     if (!wipe) markDirty();
@@ -1228,7 +1684,7 @@ async function initDrafts() {
     if (auto && !draftStats(auto).empty) {
       await applyDraft(auto);
       const st = draftStats(auto);
-      manStatus(`이전에 하던 작업을 불러왔어요 (${fmtTime(auto.savedAt)} · 파트별 사진 ${st.photos}장${st.slots ? ` · 템플릿 사진 ${st.slots}칸` : ''}). 비우려면 ‘임시저장 관리’를 누르세요.`);
+      manStatus(`이전에 하던 작업을 불러왔어요 (${fmtTime(auto.savedAt)} · 파트별 사진 ${st.photos}장${st.lvl ? ` · 수직·수평 사진 ${st.lvl}장` : ''}${st.slots ? ` · 템플릿 사진 ${st.slots}칸` : ''}). 비우려면 ‘임시저장 관리’를 누르세요.`);
       $('saveInd').textContent = '자동 저장 켜짐';
     } else $('saveInd').textContent = '자동 저장 켜짐';
   } catch (e) { $('saveInd').textContent = '⚠ 임시저장을 쓸 수 없어요: ' + e.message; }

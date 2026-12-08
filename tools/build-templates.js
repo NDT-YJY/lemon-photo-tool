@@ -24,6 +24,14 @@ function layer(l) {
   if (l.artboard) o.artboard = { rect: l.artboard.rect };
   if (l.text) o.text = { text: l.text.text, transform: l.text.transform, style: l.text.style, paragraphStyle: l.text.paragraphStyle };
   if (l.adjustment) o.adjustment = { type: l.adjustment.type };
+  if (l.effects && !l.effects.disabled) {   // 그림자 · 색 채우기 · 선
+    const e = {};
+    for (const k of ['dropShadow', 'solidFill', 'stroke']) {
+      const v = l.effects[k], arr = (Array.isArray(v) ? v : v ? [v] : []).filter(x => x && x.enabled);
+      if (arr.length) e[k] = arr;
+    }
+    if (Object.keys(e).length) o.effects = e;
+  }
   if (l.children) o.children = l.children.map(layer);
   else if (l.imageData && l.imageData.width && l.imageData.height) o.img = png(l.imageData);
   return o;
@@ -35,7 +43,7 @@ const docs = [];
 for (const f of files) {
   process.stdout.write(`변환 중: ${f} … `);
   const psd = readPsd(fs.readFileSync(path.join(SRC, f)), { useImageData: true, skipCompositeImageData: true, skipThumbnail: true });
-  docs.push({ name: f, width: psd.width, height: psd.height, children: (psd.children || []).map(layer) });
+  docs.push({ name: f, width: psd.width, height: psd.height, animations: psd.imageResources?.animations || null, children: (psd.children || []).map(layer) });
   console.log('완료');
 }
 fs.writeFileSync(OUT, '// 자동 생성 파일 — 직접 고치지 마세요. 템플릿_갱신.bat 로 다시 만듭니다.\nwindow.EMBEDDED_TEMPLATES = ' + JSON.stringify(docs) + ';\n');

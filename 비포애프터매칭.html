@@ -639,7 +639,9 @@ function drawText(ctx, L, value) {
   ctx.textBaseline = 'alphabetic';
   if (st.tracking) ctx.letterSpacing = (st.tracking / 1000 * size) + 'px';
   const lead = st.autoLeading === false && st.leading ? st.leading : size * 1.2;
-  value.replace(/\r$/, '').split(/\r\n|\r|\n/).forEach((ln, i) => ctx.fillText(ln, 0, i * lead));
+  let x0 = 0;
+  if (L._cx != null && tr[0]) { ctx.textAlign = 'center'; x0 = (L._cx - tr[4]) / tr[0]; }   // GIF: 가운데 정렬
+  value.replace(/\r$/, '').split(/\r\n|\r|\n/).forEach((ln, i) => ctx.fillText(ln, x0, i * lead));
   ctx.restore();
 }
 function slotRect(slot) {
@@ -910,6 +912,21 @@ function buildGifDoc(fileName, psd) {
   if (groups.length < 2) doc.boards.push({ name: doc.base, rect, layers: list, slots: [] });
   else for (const g of groups) doc.boards.push({ name: g.name, rect, slots: [], layers: list.map(l => groups.includes(l) ? { ...l, hidden: l !== g } : l) });
   for (const b of doc.boards) scanLayers(doc, b, b.layers.filter(l => !l.hidden));
+  // 글자를 고치면 가운데 정렬: 글자를 감싸는 가장 작은 배경(밑줄 띠 등)의 가운데에 맞춤
+  for (const b of doc.boards) {
+    const leaves = [], texts = [];
+    const walk = ls => { for (const l of ls || []) { if (l.hidden) continue; if (l.children) walk(l.children); else if (l.text) texts.push(l); else if (l.right > l.left) leaves.push(l); } };
+    walk(b.layers);
+    const bw = b.rect.right - b.rect.left;
+    for (const T of texts) {
+      let best = null;
+      for (const l of leaves) {
+        if (l.left <= T.left + 2 && l.right >= T.right - 2 && l.top <= T.top + 2 && l.bottom >= T.bottom - 2 && l.right - l.left < bw * 0.95
+          && (!best || (l.right - l.left) * (l.bottom - l.top) < (best.right - best.left) * (best.bottom - best.top))) best = l;
+      }
+      T._cx = best ? (best.left + best.right) / 2 : (T.left + T.right) / 2;
+    }
+  }
   const anim = psd.animations || psd.imageResources?.animations;
   doc.delay = anim?.frames?.[0]?.delay || 1;
   return doc;
